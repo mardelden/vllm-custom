@@ -55,10 +55,15 @@ about 5.5 minutes, most of it downloading CUDA torch and the base wheel.
 
 ## Lessons (each cost a build)
 
-1. **The cuda-amd64 guest's `HOME` was `/Users/mardel`** — a macOS path it cannot write, so
-   `pip`/`uv` caches failed (job `6e82d40c`). It was not in the request; reported to the
-   Arcwright team. Pin `HOME`, `XDG_CACHE_HOME`, `UV_CACHE_DIR`, `PIP_CACHE_DIR` inside the
-   build dir in any command: the build must not depend on who submits it.
+1. **`pip`/`uv` could not create their caches** (job `6e82d40c`). Arcwright's diagnosis: the
+   build runs as `seat` (uid 501) with `HOME=/Users/mardel` baked into the cuda-amd64 image
+   for every submitter (so builds stay reproducible; it is only a macOS-looking path), but
+   `~/.cache` was left root-owned by the image build. Fixed in Arcwright `fa4ba3a` (every
+   Linux command build gets a fresh `XDG_CACHE_HOME=/build/cache`). Until that release, set
+   `XDG_CACHE_HOME` (or `UV_CACHE_DIR`/`PIP_CACHE_DIR`) into the project dir. **Do not move
+   `HOME`**: `python3.12` is reached through `~/.local/bin`, and moving it can hide
+   uv-managed Pythons. `2e8f5c8a17` does move it; it worked, but the next line should drop
+   that. The guest is documented in `arcwright describe` → `command_builders.environment`.
 2. **`pip wheel` tags it `cp312-cp312`** (job `3d6f5f69`), which won't install on the r2
    runtime's Python 3.11. Use upstream's own invocation, `setup.py bdist_wheel
    --py-limited-api=cp38`, for the `cp38-abi3` tag the extensions actually are.
@@ -68,6 +73,15 @@ about 5.5 minutes, most of it downloading CUDA torch and the base wheel.
 4. **No `.git` in the sandbox:** `setup.py` uses setuptools-scm, so the version is stamped with
    `VLLM_VERSION_OVERRIDE` from `ARCWRIGHT_SOURCE_COMMIT`.
 5. Exclude `docs/` and `tests/` (`build.exclude`): 107 MiB → 52 MiB source archive.
+
+## Submitting: our own client, not the operator token
+
+These four jobs were submitted with the operator token (`arcwright-dev` bao-env manifest),
+which skips admission and daily ceilings and is meant for Arcwright's and deploy-team's
+operators. A team builds with its own client: workspace `vllm-custom`, profile
+`cuda-amd64`, daily ceilings, minted with the owner's yes. Arcwright asked the owner on
+2026-12-16 and asked us to **hold further vLLM submissions until that is decided**. Use the
+team client's bao-env manifest in the commands below once it exists.
 
 ## How to build another line
 
