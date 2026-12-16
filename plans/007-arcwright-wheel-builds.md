@@ -76,12 +76,19 @@ about 5.5 minutes, most of it downloading CUDA torch and the base wheel.
 
 ## Submitting: our own client, not the operator token
 
-These four jobs were submitted with the operator token (`arcwright-dev` bao-env manifest),
-which skips admission and daily ceilings and is meant for Arcwright's and deploy-team's
-operators. A team builds with its own client: workspace `vllm-custom`, profile
-`cuda-amd64`, daily ceilings, minted with the owner's yes. Arcwright asked the owner on
-2026-12-16 and asked us to **hold further vLLM submissions until that is decided**. Use the
-team client's bao-env manifest in the commands below once it exists.
+The four jobs above ran under the operator token (`arcwright-dev` manifest), which skips
+admission and daily ceilings and is for Arcwright's and deploy-team's operators only. The
+owner minted our own client on 2026-12-16:
+
+| | |
+| --- | --- |
+| Manifest | `~/.config/bao-env/vllm-custom-arcwright.yaml` (sets `ARCWRIGHT_SERVER` too) |
+| Token | OpenBao `orgs` → `vulcandom/apps/arcwright/dev/clients/vllm-custom`, read through the owner's OIDC login; never printed |
+| Terms | workspace `vllm-custom`, profile `cuda-amd64`, 20 jobs and 2048 MiB of uploads a day, expires **2027-01-10** |
+
+A wheel build uploads a ~52 MiB source archive, so the job count is the binding limit. Run it
+**without `--refresh-auth`**. Hold submissions until Arcwright confirms the client is live on
+the coordinator (deploy-team adds it); after that, never use `arcwright-dev` again.
 
 ## How to build another line
 
@@ -91,10 +98,9 @@ match), `LINE` (the version label) and `SOURCE_EPOCH` (the code commit's time,
 `git log -1 --format=%ct <commit>`). Commit, then:
 
 ```bash
-export ARCWRIGHT_SERVER=http://arcwright:7425
-BAO_ADDR=http://openbao:8200 BAO_ENV_MANIFEST=$HOME/.config/bao-env/arcwright-dev.yaml \
-  bao-env exec --refresh-auth --no-project arcwright build vllm-wheel --dry-run
-# then without --dry-run, with --key <workspace>-<commit>-wheel
+BAO_ADDR=http://openbao:8200 BAO_ENV_MANIFEST=~/.config/bao-env/vllm-custom-arcwright.yaml \
+  bao-env exec --no-project arcwright build vllm-wheel --dry-run
+# then without --dry-run: --wait --key vllm-custom-<commit>-wheel
 ```
 
 A full CUDA compile (for branches that change `csrc/`) is the same target without
