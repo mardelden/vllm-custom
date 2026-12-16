@@ -1,0 +1,48 @@
+id: vllm-wheel
+path: .
+language: python
+build:
+  profile: cuda-amd64
+  # Python-only wheel: this commit's vllm/ package + the compiled extensions and Rust
+  # frontend of the base release wheel (VLLM_USE_PRECOMPILED), i.e. the same split the
+  # generic-startup images made by copying vllm/ over an installed v0.27.1 wheel, but
+  # as one installable artifact. Nothing is compiled, so no sccache and no nvcc use.
+  # setup.py imports torch at top level and picks requirements/cuda.txt only when
+  # torch.version.cuda is set, so a CUDA torch matching the base wheel is installed
+  # into a throwaway venv first. The local version label names the release line and
+  # the exact commit built (ARCWRIGHT_SOURCE_COMMIT).
+  # Base and label move together per release line: generic-startup r2 -> v0.27.1 cu129.
+  # HOME and caches are pinned inside the build dir: the guest's own HOME was a path it
+  # cannot write (job 6e82d40c, reported to Arcwright), and the build must not depend on
+  # whoever submits it.
+  # Wheel build matches upstream's docker/Dockerfile: bdist_wheel --py-limited-api=cp38,
+  # so the tag is cp38-abi3 like the base (job 3d6f5f69 came out cp312-cp312 via pip
+  # wheel, which would not install on the r2 runtime's Python 3.11). SOURCE_DATE_EPOCH
+  # is the code commit's time, so the zip carries no build-time stamps and two builds
+  # of one commit should give one digest.
+  command: >-
+    set -eu;
+    export HOME="$PWD/.build-home" XDG_CACHE_HOME="$PWD/.build-home/.cache"
+    UV_CACHE_DIR="$PWD/.build-home/.cache/uv" PIP_CACHE_DIR="$PWD/.build-home/.cache/pip";
+    mkdir -p "$XDG_CACHE_HOME";
+    BASE_WHEEL=https://github.com/vllm-project/vllm/releases/download/v0.27.1/vllm-0.27.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl;
+    LINE=gs.r2;
+    SOURCE_EPOCH=1787352922;
+    python3.12 -m venv .wheel-venv;
+    .wheel-venv/bin/pip install --quiet --upgrade pip uv;
+    .wheel-venv/bin/uv pip install --python .wheel-venv/bin/python --quiet
+    --index-url https://download.pytorch.org/whl/cu129 torch==2.13.0;
+    .wheel-venv/bin/uv pip install --python .wheel-venv/bin/python --quiet
+    'cmake>=3.26.1' ninja 'packaging>=24.2' 'setuptools>=77.0.3,<81.0.0'
+    'setuptools-scm>=8.0' 'setuptools-rust>=1.9.0' wheel jinja2;
+    .wheel-venv/bin/python -c 'import torch; print("build torch", torch.__version__, "cuda", torch.version.cuda)';
+    VLLM_TARGET_DEVICE=cuda VLLM_USE_PRECOMPILED=1
+    VLLM_PRECOMPILED_WHEEL_LOCATION="$BASE_WHEEL"
+    VLLM_VERSION_OVERRIDE="0.27.1+$LINE.g$(printf %.9s "${ARCWRIGHT_SOURCE_COMMIT:?not set}")"
+    SOURCE_DATE_EPOCH="$SOURCE_EPOCH"
+    .wheel-venv/bin/python setup.py bdist_wheel --dist-dir=dist --py-limited-api=cp38;
+    ls -l dist;
+    sha256sum dist/*.whl
+  outputs: [dist]
+dependencies: []
+tags: []
