@@ -1,0 +1,37 @@
+id: vllm-wheel
+path: .
+language: python
+build:
+  profile: cuda-amd64
+  # Python-only wheel: this commit's vllm/ package + the compiled extensions and Rust
+  # frontend of the base wheel (VLLM_USE_PRECOMPILED). Nothing is compiled.
+  # Line: runtime vllm-899943 (proxmox plan 200, R2) = upstream main 899943466,
+  # unmodified. The base is upstream's own nightly wheel for this exact commit, so the
+  # result is that wheel rebuilt from source here: same Python, same binaries (all
+  # archs, sm_120 included), the very build the vllm/vllm-openai nightly image ran.
+  # setup.py imports torch and needs torch.version.cuda set to choose
+  # requirements/cuda.txt; PyPI's torch 2.14.0 is the CUDA 13.0 build the image ran.
+  # Version: upstream's, with vLLM's own `.precompiled` suffix for this build mode.
+  # SOURCE_DATE_EPOCH is the commit's time, so rebuilds give one digest. The guest's
+  # caches live in /build/cache (Arcwright fa4ba3a); HOME is left alone.
+  command: >-
+    set -eu;
+    BASE_WHEEL=https://wheels.vllm.ai/899943466f2da961fc8b31da38a951547966b749/vllm-0.35.0rc1.dev376%2Bg899943466-cp38-abi3-manylinux_2_28_x86_64.whl;
+    BASE_VERSION=0.35.0rc1.dev376+g899943466;
+    SOURCE_EPOCH=1796621114;
+    python3.12 -m venv .wheel-venv;
+    .wheel-venv/bin/pip install --quiet --upgrade pip uv;
+    .wheel-venv/bin/uv pip install --python .wheel-venv/bin/python --quiet torch==2.14.0
+    'cmake>=3.26.1' ninja 'packaging>=24.2' 'setuptools>=77.0.3,<81.0.0'
+    'setuptools-scm>=8.0' 'setuptools-rust>=1.9.0' wheel jinja2;
+    .wheel-venv/bin/python -c 'import torch; print("build torch", torch.__version__, "cuda", torch.version.cuda)';
+    VLLM_TARGET_DEVICE=cuda VLLM_USE_PRECOMPILED=1
+    VLLM_PRECOMPILED_WHEEL_LOCATION="$BASE_WHEEL"
+    SETUPTOOLS_SCM_PRETEND_VERSION="$BASE_VERSION"
+    SOURCE_DATE_EPOCH="$SOURCE_EPOCH"
+    .wheel-venv/bin/python setup.py bdist_wheel --dist-dir=dist --py-limited-api=cp38;
+    ls -l dist;
+    sha256sum dist/*.whl
+  outputs: [dist]
+dependencies: []
+tags: []
