@@ -313,8 +313,9 @@ Owned by the fleet / shared vLLM role, not this repo:
 
 ## 5. Also worth knowing
 
-- **`main` mirrors `upstream/main`** (`5707355209`) apart from this file. Branch
-  new work from it, not from the old frozen baseline.
+- **`main` holds this file and `plans/`, and lags upstream** (6,134 commits
+  behind `upstream/main` on 2026-12-16). Branch new work from `upstream/main` or
+  from a release's pinned code commit, never from `main`.
 - The serving trees are **not** this fork. DSv4 runs `jasl/vllm` PR#41834
   (`20260809`); GLM-5.3 runs a local build (`487ecf187`, on no remote). We
   author here and ship patches there, so upstreaming reduces our maintenance
@@ -324,3 +325,18 @@ Owned by the fleet / shared vLLM role, not this repo:
   experiments `bounded-pinned-weight-loader`, `pp-weight-filter-before-read`,
   `fastsafetensors-loader-controls`. Rationale in
   `plans/decisions/README.md` on `codex/fastsafetensors-parallel-mtp-share`.
+
+## 6. How we build: Arcwright
+
+Every vllm-custom artifact is built through Arcwright (owner, 2026-12-16; proxmox
+plan 188), not on `vllm-build`, a serving box, or a local `docker build`.
+
+- **`build/generic-startup-r2`** — r2 code commit `74cd835` + one config commit
+  (`2e8f5c8a17`, `arcwright.yaml` and `.arcwright/registry/vllm-wheel.yaml`).
+  Builds a precompiled wheel on the `cuda-amd64` builder:
+  `sha256:b994d3b4ac9965f35c1ba62e31e66037ab9fae0d1907a4e378b47c5c33f4b8cc`,
+  verified file by file against the r2 tree and the v0.27.1 base wheel, and
+  reproduced by two independent builds. **Its dependencies are the code commit's,
+  not the r2 image's** (FlashInfer 0.6.17 vs 0.6.16.post3), and it has not been
+  run on a GPU yet. Details, lessons and how to build another line:
+  [`plans/007-arcwright-wheel-builds.md`](plans/007-arcwright-wheel-builds.md).

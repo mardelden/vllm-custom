@@ -1,0 +1,87 @@
+# 007 — vllm-custom wheels built through Arcwright
+
+**Status:** Implemented (pipeline proven on the r2 line) · **Date:** 2026-12-16
+**Direction:** owner, 2026-12-16: every vllm-custom build goes through Arcwright; ask the
+Arcwright team when blocked. Fleet context: proxmox plan 188, phase 3 ("vLLM wheels").
+**Self-contained** — deploy-team can act on this without reading anything else.
+
+## What exists
+
+| | |
+| --- | --- |
+| Branch | `build/generic-startup-r2` = r2 code commit `74cd835` + one config commit `2e8f5c8a17` |
+| Config | `arcwright.yaml` + `.arcwright/registry/vllm-wheel.yaml` (no `vllm/` change) |
+| Builder | coordinator profile `cuda-amd64` (command builder), file-bundle output |
+| Artifact | `sha256:b994d3b4ac9965f35c1ba62e31e66037ab9fae0d1907a4e378b47c5c33f4b8cc` (546 MB tar) |
+| Wheel | `dist/vllm-0.27.1+gs.r2.g2e8f5c8a1-cp38-abi3-linux_x86_64.whl` |
+| Jobs | `a6f509fb` (05:07–05:13 PST) and `e345ffec` (05:13–05:19 PST), separate keys |
+
+## What it is
+
+A **Python-only wheel**: this commit's `vllm/` package plus the compiled extensions and Rust
+frontend of the base release wheel (`VLLM_USE_PRECOMPILED`, base =
+`vllm-0.27.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl`). That is the same split the
+generic-startup images made by copying `vllm/` over an installed v0.27.1 wheel, delivered as
+one installable artifact instead of a host-built image. Nothing is compiled; a build takes
+about 5.5 minutes, most of it downloading CUDA torch and the base wheel.
+
+## Evidence
+
+- **Contents, checked file by file** against both sources of truth: all **2,817** files under
+  `vllm/` equal the r2 code tree as git blob ids; all **1,973** non-tree files (`.so`, Rust
+  frontend, data) are byte-identical to the v0.27.1 base wheel. The only other difference is
+  `vllm/_version.py` (the version string). Nothing is missing and nothing extra.
+- **Reproducible:** two builds under different idempotency keys, each a real execution
+  (separate temp dirs, separate base-wheel downloads), produced **one digest**.
+- **Digest recomputed** locally after download; matches the published one.
+
+## What deploy needs to know
+
+1. **Dependencies are the code commit's, not the v0.27.1 image's.** The wheel declares
+   `requirements/cuda.txt` of `74cd835`: `flashinfer-python==0.6.17`,
+   `nvidia-cutlass-dsl==4.6.2`, `quack-kernels==0.6.4`, `humming-kernels==0.1.12`, plus new
+   `instanttensor` and `huggingface_hub>=1.28`. The r2 image instead ran with v0.27.1's set
+   (`flashinfer 0.6.16.post3` etc.), because the wheel installed first and the overlay only
+   replaced Python files. Installing this wheel normally gives **a different environment from
+   the validated r2 image**. To reproduce r2 exactly, install it with v0.27.1's requirements as
+   constraints; to take the commit's own pins, treat it as a new release and re-run its gates.
+   This is a release decision, not a build one.
+2. **Install like the base:** `--extra-index-url https://download.pytorch.org/whl/cu129`
+   (the compiled extensions are built against torch `2.13.0+cu129`, which both pin).
+3. **fastsafetensors is not in it.** r2 also overlays `mardelden/fastsafetensors@b43888d`;
+   that becomes its own Arcwright target when the image moves to wheels.
+4. **Not yet run on a GPU.** `vllm-build` was down and `vllm-code` is serving; the acceptance
+   (serve + short bench) needs a coordinated window.
+
+## Lessons (each cost a build)
+
+1. **The cuda-amd64 guest's `HOME` was `/Users/mardel`** — a macOS path it cannot write, so
+   `pip`/`uv` caches failed (job `6e82d40c`). It was not in the request; reported to the
+   Arcwright team. Pin `HOME`, `XDG_CACHE_HOME`, `UV_CACHE_DIR`, `PIP_CACHE_DIR` inside the
+   build dir in any command: the build must not depend on who submits it.
+2. **`pip wheel` tags it `cp312-cp312`** (job `3d6f5f69`), which won't install on the r2
+   runtime's Python 3.11. Use upstream's own invocation, `setup.py bdist_wheel
+   --py-limited-api=cp38`, for the `cp38-abi3` tag the extensions actually are.
+3. **Set `SOURCE_DATE_EPOCH`** (here the code commit's time). The precompiled path extracts
+   the base `.so` files at build time, so without it the zip carries build-time stamps and
+   every build gets a new digest.
+4. **No `.git` in the sandbox:** `setup.py` uses setuptools-scm, so the version is stamped with
+   `VLLM_VERSION_OVERRIDE` from `ARCWRIGHT_SOURCE_COMMIT`.
+5. Exclude `docs/` and `tests/` (`build.exclude`): 107 MiB → 52 MiB source archive.
+
+## How to build another line
+
+Cherry-pick `2e8f5c8a17` onto the new code commit and edit three values together in
+`.arcwright/registry/vllm-wheel.yaml`: `BASE_WHEEL` (the release whose compiled extensions
+match), `LINE` (the version label) and `SOURCE_EPOCH` (the code commit's time,
+`git log -1 --format=%ct <commit>`). Commit, then:
+
+```bash
+export ARCWRIGHT_SERVER=http://arcwright:7425
+BAO_ADDR=http://openbao:8200 BAO_ENV_MANIFEST=$HOME/.config/bao-env/arcwright-dev.yaml \
+  bao-env exec --refresh-auth --no-project arcwright build vllm-wheel --dry-run
+# then without --dry-run, with --key <workspace>-<commit>-wheel
+```
+
+A full CUDA compile (for branches that change `csrc/`) is the same target without
+`VLLM_USE_PRECOMPILED`; the builder has nvcc 13.0 and sccache. Not attempted yet.
