@@ -31,8 +31,9 @@ about 5.5 minutes, most of it downloading CUDA torch and the base wheel.
   `vllm/` equal the r2 code tree as git blob ids; all **1,973** non-tree files (`.so`, Rust
   frontend, data) are byte-identical to the v0.27.1 base wheel. The only other difference is
   `vllm/_version.py` (the version string). Nothing is missing and nothing extra.
-- **Reproducible:** two builds under different idempotency keys, each a real execution
-  (separate temp dirs, separate base-wheel downloads), produced **one digest**.
+- **Reproducible:** three builds under different idempotency keys, each a real execution
+  (separate temp dirs, separate base-wheel downloads), produced **one digest** — including
+  one under our own client after Arcwright's cache change (`99dae4b0`, below).
 - **Digest recomputed** locally after download; matches the published one.
 
 ## What deploy needs to know
@@ -87,8 +88,13 @@ owner minted our own client on 2026-12-16:
 | Terms | workspace `vllm-custom`, profile `cuda-amd64`, 20 jobs and 2048 MiB of uploads a day, expires **2027-01-10** |
 
 A wheel build uploads a ~52 MiB source archive, so the job count is the binding limit. Run it
-**without `--refresh-auth`**. Hold submissions until Arcwright confirms the client is live on
-the coordinator (deploy-team adds it); after that, never use `arcwright-dev` again.
+**without `--refresh-auth`**. Never use `arcwright-dev` again.
+
+**Live 2026-12-16 16:07 PST** (deploy-team added it; Arcwright confirmed), together with
+Arcwright's cache fix `fa4ba3a`. First job under it: `99dae4b0` (16:11–16:17 PST), the same
+commit `2e8f5c8a17` under a fresh key — a real run (as `seat`, fresh temp dir and base-wheel
+download) that produced the same digest `sha256:b994d3b4…`. That makes **three independent
+builds, two clients and two cache layouts, one artifact**.
 
 ## How to build another line
 
