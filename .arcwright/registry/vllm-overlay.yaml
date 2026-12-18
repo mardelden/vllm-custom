@@ -1,0 +1,39 @@
+id: vllm-overlay
+path: .
+language: python
+build:
+  profile: cuda-amd64
+  # The generic-startup overlay as a file bundle (proxmox plan 200, R3): the two Python
+  # trees the generic-startup Dockerfile copies over an installed vLLM 0.27.1+cu129
+  # release wheel, so a native venv gets them by digest instead. r1 and r2 share this
+  # code commit (their difference was runtime activation, not code), so one bundle
+  # serves both. Each tree is checked against the release manifest's git tree id
+  # (roles/vllm/files/patchsets/generic-startup-r2.json) before it is packed, and the
+  # build fails on any mismatch. fastsafetensors is fetched by commit (public repo)
+  # and checked the same way; the guest has no git, so the tree ids are computed by
+  # .arcwright/tools/git_tree_hash.py. Nothing is compiled.
+  command: >-
+    set -eu;
+    VLLM_COMMIT=74cd835791f19eb0abbcd843a4e307e5e993c519;
+    VLLM_TREE=1ebce48c69e06c6ee219a7e764f3e641cc317ede;
+    FST_COMMIT=b43888df0eac286849f1238b7e42e254ee1d285f;
+    FST_TREE=e317b84f5ad6acac56a0c8a95924829b3b1de739;
+    BASE_WHEEL=https://github.com/vllm-project/vllm/releases/download/v0.27.1/vllm-0.27.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl;
+    BASE_SHA256=bf0d52faa2a51e7a01c6856a7a8a2d1307fd0ff711415d34168a67ffac0fa47b;
+    rm -rf out "$TMPDIR/fst"; mkdir -p out/overlay "$TMPDIR/fst";
+    python3.12 .arcwright/tools/git_tree_hash.py vllm "$VLLM_TREE";
+    python3.12 -c 'import io, sys, tarfile, urllib.request;
+    tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen(sys.argv[1]).read()),
+    mode="r:gz").extractall(sys.argv[2], filter="data")'
+    "https://codeload.github.com/mardelden/fastsafetensors/tar.gz/$FST_COMMIT" "$TMPDIR/fst";
+    python3.12 .arcwright/tools/git_tree_hash.py "$TMPDIR/fst/fastsafetensors-$FST_COMMIT/fastsafetensors" "$FST_TREE";
+    cp -a vllm out/overlay/vllm;
+    cp -a "$TMPDIR/fst/fastsafetensors-$FST_COMMIT/fastsafetensors" out/overlay/fastsafetensors;
+    python3.12 .arcwright/tools/git_tree_hash.py out/overlay/vllm "$VLLM_TREE";
+    python3.12 .arcwright/tools/git_tree_hash.py out/overlay/fastsafetensors "$FST_TREE";
+    printf '{"releases":["generic-startup-r1","generic-startup-r2"],"vllm":{"repository":"https://github.com/mardelden/vllm-custom","code_commit":"%s","python_package_git_tree":"%s"},"fastsafetensors":{"repository":"https://github.com/mardelden/fastsafetensors","commit":"%s","python_package_git_tree":"%s"},"base_wheel":{"url":"%s","sha256":"%s"}}\n'
+    "$VLLM_COMMIT" "$VLLM_TREE" "$FST_COMMIT" "$FST_TREE" "$BASE_WHEEL" "$BASE_SHA256" > out/overlay.json;
+    cat out/overlay.json
+  outputs: [out]
+dependencies: []
+tags: [overlay]
