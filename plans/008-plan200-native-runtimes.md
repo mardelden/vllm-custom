@@ -189,6 +189,31 @@ files byte-identical**, only `flashinfer/_build_meta.py` differs (the version st
 cu134). Its Requires-Dist adds `nccl-extensions`, `nccl4py`, `cuda-tile`,
 `nvidia-cudnn-frontend` and others to the runtime set.
 
+**Pins (draft, 2026-12-18):** [`plans/008-data/vllm-lil.requirements.txt`](008-data/vllm-lil.requirements.txt),
+181 pins, Python 3.12, `--no-deps`, PyPI only. Resolved with `uv pip compile` (linux x86_64)
+from the fork's own requirements, adjusted the way its `normalize_wheel.py` adjusts its wheel
+(torchaudio and eight optional device backends dropped; torch/torchvision/FlashInfer/CuTe DSL
+pinned) plus `flashinfer-python[b12x]`, constrained to the image's versions: **162 of 182
+resolved packages equal the image's**; the rest are our FlashInfer and the stock torch/CUDA
+stack (identical to `vllm-899943`'s, NCCL overridden to 2.31.2 as there). Not needed with
+`PRESET=glm53-tp2 CACHE_MODE=vram`: LMCache (`cache.py` returns no external cache for `vram`)
+and `local-inference-nccl` (the fork loads NCCL by search/`VLLM_NCCL_SO_PATH`; stock 2.31.2 is
+the same version).
+
+**The launcher.** The image profile runs the fork's launcher, not `vllm serve`: the preset
+(`presets.yaml` → `glm53-tp2`: QAD checkpoint at a pinned revision, `nvfp4_csf`, TP2/DCP2,
+MTP with B12X drafter experts, fixed KV bytes, …) plus `hardware/rtx-pro-6000-pcie.yaml`
+produce the flags and environment. `python -m runtime.launcher --preset glm53-tp2
+--print-config` prints them without starting; the launcher also has a native mode. Run it from
+the venv (with the copied `runtime/` package importable) as the unit's entry point, or freeze its
+printed command into the unit, so native = the image's exact flags and env.
+
+**Runtime notes:** our vLLM is compiled with nvcc 13.0, so unlike `vllm-899943` it should not
+need `cuda-compat` on the 580 driver. Caveat: B12X/CuTe DSL kernels are generated at runtime by
+`nvidia-cutlass-dsl-libs-cu13`; if they fail with an unsupported-PTX error, add `cuda-compat`
+as for R2. FlashInfer JIT needs `nvcc` (`CUDA_HOME=/usr/local/cuda-13.0`) and a persistent
+`FLASHINFER_WORKSPACE_BASE`; DeepGEMM's JIT needs `HOME`.
+
 ## Blockers
 
 None for R2/R3. Python 3.14 doesn't matter at build time (the wheels are `cp38-abi3`; the
