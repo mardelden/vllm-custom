@@ -17,10 +17,12 @@ build:
   # Sizing, measured: job 64a6802b ran MAX_JOBS=4 on the 16 GiB guest and hit the memory
   # ceiling (peak 15,938 of 16,015 MiB) on the CUTLASS sm120 FP8/NVFP4 kernels; steps 1-70
   # took 16 min, the 9 heavy ones 72 min thrashing, and cicc was OOM-killed on
-  # scaled_mm_sm120_fp8.cu. So MAX_JOBS is derived from the guest's memory at 7 GiB per job
-  # after 2 GiB of headroom (4 on the 32 GiB guest), capped by nproc; one arch, so
-  # NVCC_THREADS=1. Memory and load are sampled every 15 s with a running peak, and phases
-  # are stamped (Arcwright plan 012 asked for both).
+  # scaled_mm_sm120_fp8.cu. Job 3bf84d1f (32 GiB, MAX_JOBS=4) then peaked at 15.4 GiB with
+  # load 3.9 of 32: ~4 GiB per heavy job, so MAX_JOBS is derived from the guest's memory at
+  # 4.5 GiB per job after 2 GiB of headroom (6 on the 32 GiB guest), capped by nproc; one
+  # arch, so NVCC_THREADS=1. It failed only on DeepGEMM's DeepJIT needing
+  # <elfutils/libdwfl.h> (libdw-dev, added to the cuda-amd64 image). Memory and load are
+  # sampled every 15 s with a running peak, and phases are stamped (Arcwright plan 012).
   command: >-
     set -eu;
     T0=$(date +%s);
@@ -30,7 +32,7 @@ build:
     echo "$peak" > "$TMPDIR/mem-peak"; sleep 15; done ) &
     SAMPLER=$!; trap 'kill $SAMPLER 2>/dev/null || true' EXIT;
     MEM_GIB=$(awk '/^MemTotal/{print int($2/1048576)}' /proc/meminfo);
-    JOBS=$(( (MEM_GIB - 2) / 7 )); [ "$JOBS" -lt 1 ] && JOBS=1; [ "$JOBS" -gt "$(nproc)" ] && JOBS=$(nproc);
+    JOBS=$(( (MEM_GIB - 2) * 2 / 9 )); [ "$JOBS" -lt 1 ] && JOBS=1; [ "$JOBS" -gt "$(nproc)" ] && JOBS=$(nproc);
     echo "PHASE start nproc=$(nproc) mem=${MEM_GIB}GiB jobs=$JOBS";
     python3.12 -m venv .wheel-venv;
     .wheel-venv/bin/pip install --quiet --upgrade pip uv;
