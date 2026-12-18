@@ -6,7 +6,7 @@
 workspace_name: vllm-custom
 registry_dir: .arcwright/registry
 build:
-  timeout_secs: 21600
+  timeout_secs: 36000
   concurrency: 1
   # Not part of the wheel; keeps the source archive well under the 128 MiB limit.
   exclude: [docs, tests, .lil]

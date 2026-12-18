@@ -14,9 +14,13 @@ build:
   # fork's normalize_wheel.py does this for NGC; its runtime label would be wrong here).
   # nvcc 13.0 is enough for sm_120: the CMake 13.4 gate only adds Rubin (10.7), and
   # FlashKDA takes its 12.0f target from CUDA 13.0 on.
-  # Sizing for the 16 vCPU / 16 GiB guest: CUTLASS/flash-attn nvcc processes take several
-  # GB each, so MAX_JOBS=4; one arch, so NVCC_THREADS=1. Memory and load are sampled every
-  # 15 s with a running peak, and phases are stamped (Arcwright plan 012 asked for both).
+  # Sizing, measured: job 64a6802b ran MAX_JOBS=4 on the 16 GiB guest and hit the memory
+  # ceiling (peak 15,938 of 16,015 MiB) on the CUTLASS sm120 FP8/NVFP4 kernels; steps 1-70
+  # took 16 min, the 9 heavy ones 72 min thrashing, and cicc was OOM-killed on
+  # scaled_mm_sm120_fp8.cu. So MAX_JOBS is derived from the guest's memory at 7 GiB per job
+  # after 2 GiB of headroom (4 on the 32 GiB guest), capped by nproc; one arch, so
+  # NVCC_THREADS=1. Memory and load are sampled every 15 s with a running peak, and phases
+  # are stamped (Arcwright plan 012 asked for both).
   command: >-
     set -eu;
     T0=$(date +%s);
@@ -25,7 +29,9 @@ build:
     echo "MEM t=$(( $(date +%s) - T0 ))s used=${used}MiB peak=${peak}MiB load=$(cut -d' ' -f1 /proc/loadavg)";
     echo "$peak" > "$TMPDIR/mem-peak"; sleep 15; done ) &
     SAMPLER=$!; trap 'kill $SAMPLER 2>/dev/null || true' EXIT;
-    echo "PHASE start nproc=$(nproc) mem=$(awk '/^MemTotal/{print int($2/1024)}' /proc/meminfo)MiB";
+    MEM_GIB=$(awk '/^MemTotal/{print int($2/1048576)}' /proc/meminfo);
+    JOBS=$(( (MEM_GIB - 2) / 7 )); [ "$JOBS" -lt 1 ] && JOBS=1; [ "$JOBS" -gt "$(nproc)" ] && JOBS=$(nproc);
+    echo "PHASE start nproc=$(nproc) mem=${MEM_GIB}GiB jobs=$JOBS";
     python3.12 -m venv .wheel-venv;
     .wheel-venv/bin/pip install --quiet --upgrade pip uv;
     .wheel-venv/bin/uv pip install --python .wheel-venv/bin/python --quiet torch==2.14.0
@@ -39,7 +45,7 @@ build:
     -e 's/^torchvision==0\.28\.0 /torchvision==0.29.2 /' requirements/cuda.txt;
     grep -nE '^torch(audio|vision)?==' requirements/cuda.txt;
     PATH="$PWD/.wheel-venv/bin:$PATH"
-    VLLM_TARGET_DEVICE=cuda MAX_JOBS=4 NVCC_THREADS=1 CMAKE_BUILD_PARALLEL_LEVEL=4
+    VLLM_TARGET_DEVICE=cuda MAX_JOBS="$JOBS" NVCC_THREADS=1 CMAKE_BUILD_PARALLEL_LEVEL="$JOBS"
     TORCH_CUDA_ARCH_LIST=12.0a
     CMAKE_ARGS="-DCMAKE_CUDA_ARCHITECTURES=120a -DFETCHCONTENT_BASE_DIR=$TMPDIR/fetchcontent -DVLLM_BUILD_CUTLASS_SCALED_MM_C2X=OFF"
     SETUPTOOLS_SCM_PRETEND_VERSION=0.1.dev21823+g19f2c20ed
