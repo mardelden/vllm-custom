@@ -155,8 +155,18 @@ builds of NCCL (`local-inference-nccl-cu134 2.31.2+lil.sm120`) and LMCache.
 3. Parity serve on stock NCCL `2.31.2`. Only if it falls short: the AOT `jit-cache-sm120f` (hours
    more) and/or their NCCL build.
 
-Needs the owner's yes in this session before step 1 (relayed via deploy-team, 2026-12-17; asked
-for it directly).
+**Owner's yes given in this session (2026-12-18).** Branch `build/vllm-lil-19f2c20`.
+
+**Attempt 1 — job `64a6802b`, failed (OOM), 16 vCPU / 16 GiB guest, MAX_JOBS=4.** Ran 03:15–04:43 PST
+after ~2 h queued. Deps 77 s; main build steps 1–70 of 405 in 16 min; the next 9 — heavy
+CUTLASS sm120 FP8/NVFP4 scaled-mm and MoE kernels — took ~72 min with memory pinned at the
+ceiling (peak 15,938 of 16,015 MiB, load up to ~24), then `cicc` was OOM-killed on
+`scaled_mm_sm120_fp8.cu`. **Lesson:** on this fork, memory, not CPU, bounds the build; the heavy
+kernels want more than 4 GiB each.
+
+**Attempt 2 — job `3bf84d1f`, queued 04:46 PST** on the builder grown to 32 vCPU / 32 GiB (owner's
+decision, 03:24 PST): MAX_JOBS derived in-command at 7 GiB per job (→ 4), timeout 10 h,
+`42ef86bbdc`. sccache carries the ~78 objects attempt 1 finished.
 
 ## Blockers
 
