@@ -1,0 +1,24 @@
+id: vllm-base-wheel
+path: .
+language: python
+build:
+  profile: cuda-amd64
+  # The upstream vLLM 0.27.1+cu129 release wheel that the generic-startup overlay goes on
+  # top of, as an Arcwright file bundle, so a native runtime gets every wheel by digest
+  # (proxmox plan 200 rule). Fetched from the GitHub release and accepted only if its
+  # sha256 equals the pin (the same file the r1/r2/r3 images installed; see
+  # out/overlay.json in the vllm-overlay bundle). Nothing is built from source here.
+  command: >-
+    set -eu;
+    URL=https://github.com/vllm-project/vllm/releases/download/v0.27.1/vllm-0.27.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl;
+    SHA256=bf0d52faa2a51e7a01c6856a7a8a2d1307fd0ff711415d34168a67ffac0fa47b;
+    rm -rf base; mkdir -p base;
+    python3.12 -c 'import hashlib, sys, urllib.request;
+    data = urllib.request.urlopen(sys.argv[1]).read();
+    got = hashlib.sha256(data).hexdigest();
+    sys.exit(f"sha256 mismatch: {got}") if got != sys.argv[2] else None;
+    open(sys.argv[3], "wb").write(data); print("ok", got, len(data))'
+    "$URL" "$SHA256" base/vllm-0.27.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl
+  outputs: [base]
+dependencies: []
+tags: [base]
