@@ -31,6 +31,15 @@ would hold the single cuda-amd64 slot for hours; say if you still want it.
 image's (`vllm/vllm-openai@05721c25`): all 12 compiled `.so` files byte-identical. Deployed as
 runtime `vllm-899943` (proxmox `6644e1d3`).
 
+**Parity serve passed (deploy-team, 2026-12-17):** `qwen4-35b-fp8-mtp` native on `vllm-899943`
+since 22:21 PST, 0 restarts, 56.0 GB on the card. Agent load **271 / 463 / 693 / 994 tok/s** at
+1/2/4/8 vs the image's 259 / 449 / 670 / 1013; MTP acceptance length the same (~2.85–2.90).
+Two runtime fixes it needed, both worth knowing for every native runtime of an upstream wheel:
+- **`cuda-compat-13-2` first on `LD_LIBRARY_PATH`.** Upstream built this wheel with CUDA 13.2
+  (`VLLM_MAIN_CUDA_VERSION` at this commit), newer than the 580 driver's 13.0; the image carried
+  the forward-compat libs. Matching *torch* to cu130 is not enough: the vLLM kernels need 13.2.
+- **A writable `HOME`** for DeepGEMM's JIT cache.
+
 ### (b) Pinned set and indexes
 
 [`plans/008-data/vllm-899943.requirements.txt`](008-data/vllm-899943.requirements.txt): the
