@@ -43,7 +43,7 @@ Two runtime fixes it needed, both worth knowing for every native runtime of an u
 ### (b) Pinned set and indexes
 
 [`plans/008-data/vllm-899943.requirements.txt`](008-data/vllm-899943.requirements.txt): the
-image's freeze, 271 pins, minus `vllm` (use the wheel above), `deep_ep` (see c), and three
+image's freeze, 270 pins, minus `vllm` (use the wheel above), `deep_ep` (see c), and three
 Ubuntu packages the freeze captured (`python-apt`, `dbus-python`, `PyGObject`: not vLLM's, not
 pip-installable at those pins).
 
@@ -90,7 +90,7 @@ separate bundle, built on request, since r3 is `selectable: false`).
 
 | | |
 | --- | --- |
-| Pins | [`plans/008-data/generic-startup.requirements.txt`](008-data/generic-startup.requirements.txt): the r2 freeze, 191 pins, minus `vllm`. Python 3.11, `--no-deps`, PyPI + `https://download.pytorch.org/whl/cu129` for torch/torchaudio/torchcodec/torchvision `+cu129`. No apt-only packages. |
+| Pins | [`plans/008-data/generic-startup.requirements.txt`](008-data/generic-startup.requirements.txt): the r2 freeze, 190 pins, minus `vllm`. Python 3.11, `--no-deps`, PyPI + `https://download.pytorch.org/whl/cu129` for torch/torchaudio/torchcodec/torchvision `+cu129`. No apt-only packages. |
 | Base wheel (file bundle) | `sha256:ecb19e5c50b712a07ccdd4b58789f1ad6333ccc2bccd95a0225d13299eb2d2e9` → `base/vllm-0.27.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl`, sha256 `bf0d52fa…` = the release asset the images installed. Job `344de1c3` (target `vllm-base-wheel`, branch `build/generic-startup-r2` @ `209e8a92f2`). |
 
 **Carry r2's activation environment** (manifest `activation.environment`): `PATH` with

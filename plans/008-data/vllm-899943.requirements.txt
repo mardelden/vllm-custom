@@ -278,4 +278,3 @@ websockets==17.4
 xgrammar==0.2.9
 yarl==1.25.1
 z3-solver==4.15.4.0
-/: NGC-DL-CONTAINER-LICENSE bin bin.usr-is-merged boot cuda-keyring_1.1-1_all.deb dev etc home lib lib.usr-is-merged lib64 media mnt opt proc root run sbin sbin.usr-is-merged srv sys tmp usr var vllm-workspace  /opt: amazon uv
