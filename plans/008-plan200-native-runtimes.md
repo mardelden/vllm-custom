@@ -107,13 +107,34 @@ This keeps r2's validated dependency set, unlike our r2 *wheel*
 (`sha256:b994d3b4…`, plans/007), which declares the code commit's newer pins. For R3, use the
 bundle.
 
-## R5 — local-inference-lab GLM-5.3 (lower priority)
+## R5 — local-inference-lab GLM-5.3 (lower priority): scoped, waiting on the owner
 
-Not started. It is a real source build: their fork `19f2c20ed` plus their FlashInfer against
-stock torch 2.14, sm_120. That is the long CUDA compile on the shared slot. The owner's session
-goal (relayed by deploy-team, 2026-12-17) covers compiling where needed; we asked for the yes
-in our own session before holding the slot for hours. Arcwright wants peak RSS and phase
-timings from it.
+**It is a real source compile.** The fork (`local-inference-lab/vllm@19f2c20ed`, public; 402
+commits on upstream `0f8fa53` of 2026-09-16) changes compiled code: a patched FlashKDA (packed
+checkpoints, an sm_120 CTA-copy fix; KDA is GLM-5.3's linear attention), a DeepSeek-V4 kernel,
+and new torch op bindings. The precompiled shortcut used for R2 would silently drop those.
+
+**What the image runs** (`plans/200-data/V3-…freeze.txt`): NGC torch `2.14.0a0+4fdf77b940.nv26.8`
+and NGC triton, CUDA 13.4, FlashInfer `0.7.1+lil.cu134.sm120` from
+`local-inference-lab/flashinfer@b4c35e6ec1d7` (public) with an AOT `jit-cache-sm120f`, and LIL
+builds of NCCL (`local-inference-nccl-cu134 2.31.2+lil.sm120`) and LMCache.
+
+**Their own recipe** (`tools/jovian_wheel_release/build_vllm_wheel.sh`): `uv build --wheel
+--no-build-isolation`, `CMAKE_CUDA_ARCHITECTURES=120a`, `MAX_JOBS` from the caller, then
+`normalize_wheel.py` pins the NGC torch/torchvision versions into the metadata.
+
+**Plan, phased so the shared slot is held only as long as needed:**
+1. vLLM fork wheel against **stock torch 2.14.0** (PyPI, CUDA 13.0) on cuda-amd64 (nvcc 13.0):
+   `120a` only, `MAX_JOBS=4`, `NVCC_THREADS=2` to fit 16 GiB, sccache on. Expect **1–3 h** cold;
+   report peak RSS and phase timings to Arcwright. Risk: the fork targets CUDA 13.4; anything
+   needing newer than nvcc 13.0 shows up here.
+2. FlashInfer from their fork, `flashinfer-python` only (source; kernels JIT at first use, cached
+   in `FLASHINFER_WORKSPACE_BASE`). Minutes.
+3. Parity serve on stock NCCL `2.31.2`. Only if it falls short: the AOT `jit-cache-sm120f` (hours
+   more) and/or their NCCL build.
+
+Needs the owner's yes in this session before step 1 (relayed via deploy-team, 2026-12-17; asked
+for it directly).
 
 ## Blockers
 
