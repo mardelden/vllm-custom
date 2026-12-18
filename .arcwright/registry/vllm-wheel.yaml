@@ -21,8 +21,13 @@ build:
   # load 3.9 of 32: ~4 GiB per heavy job, so MAX_JOBS is derived from the guest's memory at
   # 4.5 GiB per job after 2 GiB of headroom (6 on the 32 GiB guest), capped by nproc; one
   # arch, so NVCC_THREADS=1. It failed only on DeepGEMM's DeepJIT needing
-  # <elfutils/libdwfl.h> (libdw-dev, added to the cuda-amd64 image). Memory and load are
-  # sampled every 15 s with a running peak, and phases are stamped (Arcwright plan 012).
+  # <elfutils/libdwfl.h> (libdw-dev, added to the cuda-amd64 image). Job f7818331 then
+  # stopped on the same DeepJIT header's <format>, a C++20 header GCC 12's libstdc++ lacks:
+  # tools/build_deepgemm_C.py alone is pointed at g++-13 (VLLM_DEEPGEMM_CXX), so the CMake
+  # build keeps /usr/bin/c++ (GCC 12, as cached) and no other step sees a new compiler. The
+  # runtime host is Debian 12 (libstdc++ up to GLIBCXX_3.4.30), so the GLIBCXX each compiled
+  # module needs is printed for the record. Memory and load are sampled every 15 s with a
+  # running peak, and phases are stamped (Arcwright plan 012).
   command: >-
     set -eu;
     T0=$(date +%s);
@@ -46,7 +51,9 @@ build:
     sed -i -e 's/^torch==2\.13\.0$/torch==2.14.0/' -e 's/^torchaudio==2\.11\.0$/torchaudio==2.11.1/'
     -e 's/^torchvision==0\.28\.0 /torchvision==0.29.2 /' requirements/cuda.txt;
     grep -nE '^torch(audio|vision)?==' requirements/cuda.txt;
-    PATH="$PWD/.wheel-venv/bin:$PATH"
+    sed -i 's/os.environ.get("CXX", "g++")/os.environ.get("VLLM_DEEPGEMM_CXX", "g++")/' tools/build_deepgemm_C.py;
+    grep -n VLLM_DEEPGEMM_CXX tools/build_deepgemm_C.py;
+    PATH="$PWD/.wheel-venv/bin:$PATH" VLLM_DEEPGEMM_CXX=g++-13
     VLLM_TARGET_DEVICE=cuda MAX_JOBS="$JOBS" NVCC_THREADS=1 CMAKE_BUILD_PARALLEL_LEVEL="$JOBS"
     TORCH_CUDA_ARCH_LIST=12.0a
     CMAKE_ARGS="-DCMAKE_CUDA_ARCHITECTURES=120a -DFETCHCONTENT_BASE_DIR=$TMPDIR/fetchcontent -DVLLM_BUILD_CUTLASS_SCALED_MM_C2X=OFF"
@@ -56,7 +63,12 @@ build:
     echo "PHASE build t=$(( $(date +%s) - T0 ))s peak=$(cat "$TMPDIR/mem-peak")MiB";
     sccache --show-stats || true;
     ls -l dist;
-    sha256sum dist/*.whl
+    sha256sum dist/*.whl;
+    rm -rf "$TMPDIR/sochk"; mkdir -p "$TMPDIR/sochk";
+    .wheel-venv/bin/python -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]);
+    [z.extract(n, sys.argv[2]) for n in z.namelist() if n.endswith(".so")]' dist/*.whl "$TMPDIR/sochk";
+    find "$TMPDIR/sochk" -name '*.so' | sort | while read -r so; do
+    echo "GLIBCXX $(objdump -T "$so" | grep -oE 'GLIBCXX_3[.]4[.][0-9]+' | sort -t. -k3 -n -u | tail -1) ${so#$TMPDIR/sochk/}"; done
   outputs: [dist]
 dependencies: []
 tags: []
