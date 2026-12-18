@@ -348,3 +348,6 @@ plan 188), not on `vllm-build`, a serving box, or a local `docker build`.
   file bundle for native runtimes (R3),
   `sha256:95fd98f2eaad0f04115563706c782708f1fd04d59ce2b082d9bedd8726ad9145`.
   Handover: [`plans/008-plan200-native-runtimes.md`](plans/008-plan200-native-runtimes.md).
+- **`build/generic-startup-r3` → target `vllm-overlay`** — the r3 overlay trees (quarantined
+  release, converted for plan 200),
+  `sha256:16c695f782509ec04953a8b57bf6c38909bcdd95a2dcecec4cfe9006404cac2e`.

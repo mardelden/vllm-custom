@@ -93,6 +93,19 @@ separate bundle, built on request, since r3 is `selectable: false`).
 | Pins | [`plans/008-data/generic-startup.requirements.txt`](008-data/generic-startup.requirements.txt): the r2 freeze, 190 pins, minus `vllm`. Python 3.11, `--no-deps`, PyPI + `https://download.pytorch.org/whl/cu129` for torch/torchaudio/torchcodec/torchvision `+cu129`. No apt-only packages. |
 | Base wheel (file bundle) | `sha256:ecb19e5c50b712a07ccdd4b58789f1ad6333ccc2bccd95a0225d13299eb2d2e9` → `base/vllm-0.27.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl`, sha256 `bf0d52fa…` = the release asset the images installed. Job `344de1c3` (target `vllm-base-wheel`, branch `build/generic-startup-r2` @ `209e8a92f2`). |
 
+**r3 overlay (2026-12-17, deploy-team's ask: every docker path converts, quarantined r3 too):**
+`sha256:16c695f782509ec04953a8b57bf6c38909bcdd95a2dcecec4cfe9006404cac2e`, same layout as
+the r1/r2 bundle (`vllm/` tree `ca93282614ec`, fastsafetensors `e317b84f`), job `5967ad5f`,
+branch `build/generic-startup-r3` @ `16b8f8e282`. Same pins and base wheel as r1/r2.
+
+**Preflight, natively.** The manifests' one preflight is what caught r1 and still applies; run it
+with the venv's Python under the unit's environment:
+`<venv>/bin/python -c "import shutil; from vllm.utils.flashinfer import has_flashinfer; assert shutil.which('nvcc') == '/usr/local/cuda/bin/nvcc'; assert has_flashinfer()"`
+(exit 0). Then the r2 promotion gates in the parity serve: the log selects
+`decode_backend=xqa`, CUDA-graph setup finishes with no FlashInfer backend error, zero restarts
+through readiness, and on a second start the FlashInfer cache under the persistent cache root
+is reused rather than rebuilt.
+
 **Carry r2's activation environment** (manifest `activation.environment`): `PATH` with
 `/usr/local/cuda/bin` first, `FLASHINFER_WORKSPACE_BASE=/var/cache/vllm`,
 `VLLM_CACHE_ROOT=/var/cache/vllm`, `VLLM_ENABLE_STARTUP_PLAN=1`, plus its `serve_configuration`
