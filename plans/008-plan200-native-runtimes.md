@@ -164,9 +164,18 @@ ceiling (peak 15,938 of 16,015 MiB, load up to ~24), then `cicc` was OOM-killed 
 `scaled_mm_sm120_fp8.cu`. **Lesson:** on this fork, memory, not CPU, bounds the build; the heavy
 kernels want more than 4 GiB each.
 
-**Attempt 2 — job `3bf84d1f`, queued 04:46 PST** on the builder grown to 32 vCPU / 32 GiB (owner's
-decision, 03:24 PST): MAX_JOBS derived in-command at 7 GiB per job (→ 4), timeout 10 h,
-`42ef86bbdc`. sccache carries the ~78 objects attempt 1 finished.
+**Attempt 2 — job `3bf84d1f`, failed on the last step**, 32 vCPU / 32 GiB guest (owner's decision,
+03:24 PST), MAX_JOBS=4 derived at 7 GiB per job, `42ef86bbdc`. Queued 04:46, ran 07:02–09:59 PST.
+Memory fixed: peak 15.4 of 31 GiB, no kills. **404 of 405 steps compiled**: 1–79 in ~2 min
+(sccache hits from attempt 1), 79–200 in ~91 min (heavy kernels), 200–404 in ~77 min. Average
+load 3.9 of 32 vCPU, so the CPU was ~88 % idle and half the memory unused: four heavy jobs peak
+at ~15.4 GiB (~4 GiB each), so ~6 jobs fit in 32 GiB and a cold build should take about 2 h.
+**Failure:** DeepGEMM (`vllm-project/DeepGEMM@ad1f1726`, the SM120 port) bundles DeepJIT, whose
+`exception.hpp` includes `<elfutils/libdwfl.h>`; the builder image lacks `libdw-dev`. Build-time
+only: no `-ldw` link, and DeepJIT `dlopen`s `libdw.so.1` lazily at runtime (exception
+backtraces), so `libdw1` on the serving host is optional. Asked Arcwright to add `libdw-dev` to
+the cuda-amd64 template (both the fork's and upstream's Dockerfiles install it). The rebuild
+after that is mostly cache hits.
 
 ## Blockers
 
