@@ -1,0 +1,44 @@
+id: flashinfer-wheel
+path: .
+language: python
+build:
+  profile: cuda-amd64
+  # FlashInfer for runtime vllm-lil (proxmox plan 200, R5, step 2): flashinfer-python from
+  # local-inference-lab/flashinfer @b4c35e6 (258 commits past upstream v0.7.1: new FP4/MoE/KDA
+  # kernels the GLM-5.3 path uses, so stock FlashInfer cannot stand in). Mirrors the fork's own
+  # ci/lil_wheels/Dockerfile python-wheel stage (EP extras off, its pinned build tools), except
+  # stock torch 2.14.0 (PyPI, CUDA 13.0) for NGC torch, and local version lil.cu130.* for
+  # lil.cu134.*. The wheel carries sources; kernels JIT-compile on first use (nvcc on the host)
+  # unless the AOT jit-cache-sm120f is built later. Fetched by commit with its submodules
+  # (public); git checks the commit.
+  command: >-
+    set -eu;
+    COMMIT=b4c35e6ec1d712f6b832679c08ce5719fae57cd6;
+    T0=$(date +%s);
+    rm -rf "$TMPDIR/fi" dist; mkdir -p "$TMPDIR/fi" dist; cd "$TMPDIR/fi";
+    git init -q; git remote add origin https://github.com/local-inference-lab/flashinfer.git;
+    git fetch -q --depth=1 origin "$COMMIT"; git checkout -q --detach FETCH_HEAD;
+    test "$(git rev-parse HEAD)" = "$COMMIT";
+    git submodule update -q --init --recursive --depth=1;
+    git submodule status --recursive;
+    echo "PHASE source t=$(( $(date +%s) - T0 ))s";
+    python3.12 -m venv "$TMPDIR/fi-venv";
+    "$TMPDIR/fi-venv/bin/pip" install --quiet --upgrade pip uv;
+    "$TMPDIR/fi-venv/bin/uv" pip install --python "$TMPDIR/fi-venv/bin/python" --quiet torch==2.14.0
+    setuptools==81.0.0 packaging==26.2 wheel==0.48.0 tqdm==4.70.0 ninja==1.13.0
+    requests==2.34.2 numpy==2.1.0 nvidia-ml-py==13.610.43 apache-tvm-ffi==0.1.13.post3
+    nvidia-cutlass-dsl==4.7.1 nvidia-cutlass-dsl-libs-base==4.7.1 nvidia-cutlass-dsl-libs-core==4.7.1
+    nvidia-cutlass-dsl-libs-cu12==4.7.1 nvidia-cutlass-dsl-libs-cu13==4.7.1;
+    echo "PHASE deps t=$(( $(date +%s) - T0 ))s";
+    export PATH="$TMPDIR/fi-venv/bin:$PATH" TORCH_CUDA_ARCH_LIST=12.0a FLASHINFER_CUDA_ARCH_LIST=12.0f
+    FLASHINFER_DISABLE_VERSION_CHECK=1 FLASHINFER_ENABLE_SM90=0 BUILD_NVEP=0 BUILD_NCCL_EP=0 BUILD_NIXL_EP=0
+    FLASHINFER_LOCAL_VERSION=lil.cu130.sm120.gb4c35e6ec1d7 FLASHINFER_SOURCE_COMMIT="$COMMIT"
+    SOURCE_DATE_EPOCH=1791443203 MAX_JOBS=4 NVCC_THREADS=1 FLASHINFER_NVCC_THREADS=1;
+    python ci/lil_wheels/write_build_metadata.py;
+    python -m pip wheel --no-build-isolation --no-deps --wheel-dir "$OLDPWD/dist" .;
+    cd "$OLDPWD";
+    echo "PHASE wheel t=$(( $(date +%s) - T0 ))s";
+    ls -l dist; sha256sum dist/*.whl
+  outputs: [dist]
+dependencies: []
+tags: [flashinfer]
