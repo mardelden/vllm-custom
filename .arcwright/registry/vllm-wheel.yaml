@@ -1,0 +1,54 @@
+id: vllm-wheel
+path: .
+language: python
+build:
+  profile: cuda-amd64
+  # Runtime vllm-lil (proxmox plan 200, R5): local-inference-lab/vllm @19f2c20ed, a full
+  # source compile. The fork changes compiled code (patched FlashKDA, a DSv4 kernel, op
+  # bindings), so upstream's precompiled binaries cannot stand in.
+  # Mirrors the fork's own tools/jovian_wheel_release recipe (runtime.lock: arch 12.0a,
+  # VLLM_BUILD_CUTLASS_SCALED_MM_C2X=OFF; build-requirements.lock pins), with one
+  # deliberate change: stock torch 2.14.0 (PyPI, CUDA 13.0) instead of NGC torch
+  # 2.14.0a0+nv26.8. The source pins torch 2.13.0, so requirements/cuda.txt is moved to the
+  # stock 2.14 set before the build and the wheel's metadata matches the binaries (the
+  # fork's normalize_wheel.py does this for NGC; its runtime label would be wrong here).
+  # nvcc 13.0 is enough for sm_120: the CMake 13.4 gate only adds Rubin (10.7), and
+  # FlashKDA takes its 12.0f target from CUDA 13.0 on.
+  # Sizing for the 16 vCPU / 16 GiB guest: CUTLASS/flash-attn nvcc processes take several
+  # GB each, so MAX_JOBS=4; one arch, so NVCC_THREADS=1. Memory and load are sampled every
+  # 15 s with a running peak, and phases are stamped (Arcwright plan 012 asked for both).
+  command: >-
+    set -eu;
+    T0=$(date +%s);
+    ( peak=0; while :; do used=$(awk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} END{print int((t-a)/1024)}' /proc/meminfo);
+    [ "$used" -gt "$peak" ] && peak=$used;
+    echo "MEM t=$(( $(date +%s) - T0 ))s used=${used}MiB peak=${peak}MiB load=$(cut -d' ' -f1 /proc/loadavg)";
+    echo "$peak" > "$TMPDIR/mem-peak"; sleep 15; done ) &
+    SAMPLER=$!; trap 'kill $SAMPLER 2>/dev/null || true' EXIT;
+    echo "PHASE start nproc=$(nproc) mem=$(awk '/^MemTotal/{print int($2/1024)}' /proc/meminfo)MiB";
+    python3.12 -m venv .wheel-venv;
+    .wheel-venv/bin/pip install --quiet --upgrade pip uv;
+    .wheel-venv/bin/uv pip install --python .wheel-venv/bin/python --quiet torch==2.14.0
+    cmake==3.31.6 jinja2==3.1.6 ninja==1.13.0 packaging==26.2 semantic-version==2.10.0
+    setuptools==80.10.2 setuptools-rust==1.13.0 setuptools-scm==10.2.1 vcs-versioning==2.3.1
+    wheel==0.47.0 'nvidia-cutlass-dsl[cu13]==4.7.1';
+    .wheel-venv/bin/python -c 'import torch; print("build torch", torch.__version__, "cuda", torch.version.cuda)';
+    nvcc --version | tail -2;
+    echo "PHASE deps t=$(( $(date +%s) - T0 ))s";
+    sed -i -e 's/^torch==2\.13\.0$/torch==2.14.0/' -e 's/^torchaudio==2\.11\.0$/torchaudio==2.11.1/'
+    -e 's/^torchvision==0\.28\.0 /torchvision==0.29.2 /' requirements/cuda.txt;
+    grep -nE '^torch(audio|vision)?==' requirements/cuda.txt;
+    PATH="$PWD/.wheel-venv/bin:$PATH"
+    VLLM_TARGET_DEVICE=cuda MAX_JOBS=4 NVCC_THREADS=1 CMAKE_BUILD_PARALLEL_LEVEL=4
+    TORCH_CUDA_ARCH_LIST=12.0a
+    CMAKE_ARGS="-DCMAKE_CUDA_ARCHITECTURES=120a -DFETCHCONTENT_BASE_DIR=$TMPDIR/fetchcontent -DVLLM_BUILD_CUTLASS_SCALED_MM_C2X=OFF"
+    SETUPTOOLS_SCM_PRETEND_VERSION=0.1.dev21823+g19f2c20ed
+    SOURCE_DATE_EPOCH=1791465567
+    .wheel-venv/bin/python setup.py bdist_wheel --dist-dir=dist --py-limited-api=cp38;
+    echo "PHASE build t=$(( $(date +%s) - T0 ))s peak=$(cat "$TMPDIR/mem-peak")MiB";
+    sccache --show-stats || true;
+    ls -l dist;
+    sha256sum dist/*.whl
+  outputs: [dist]
+dependencies: []
+tags: []

@@ -1,0 +1,12 @@
+# vllm-custom builds through Arcwright (proxmox plan 188, phase 3: vLLM wheels).
+# Each build branch is a pinned code commit + this config commit. Targets run on the
+# coordinator's cuda-amd64 command builder (`arcwright jobs profiles`) and return a file
+# bundle; deploy-team installs it by digest. Sources are `git archive` (no .git), so
+# versions are stamped explicitly in the registry entry.
+workspace_name: vllm-custom
+registry_dir: .arcwright/registry
+build:
+  timeout_secs: 21600
+  concurrency: 1
+  # Not part of the wheel; keeps the source archive well under the 128 MiB limit.
+  exclude: [docs, tests, .lil]
