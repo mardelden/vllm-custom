@@ -340,3 +340,11 @@ plan 188), not on `vllm-build`, a serving box, or a local `docker build`.
   not the r2 image's** (FlashInfer 0.6.17 vs 0.6.16.post3), and it has not been
   run on a GPU yet. Details, lessons and how to build another line:
   [`plans/007-arcwright-wheel-builds.md`](plans/007-arcwright-wheel-builds.md).
+- **`build/vllm-899943`** — upstream `899943466` + a config commit: runtime
+  `vllm-899943` for proxmox plan 200 (R2),
+  `sha256:e0b805c533782dee8dc0d03f524fce9f216e913479a69cee5294267718c3a279`,
+  identical to upstream's nightly wheel for that commit apart from the version file.
+- **`build/generic-startup-r2` → target `vllm-overlay`** — the r1/r2 overlay trees as a
+  file bundle for native runtimes (R3),
+  `sha256:95fd98f2eaad0f04115563706c782708f1fd04d59ce2b082d9bedd8726ad9145`.
+  Handover: [`plans/008-plan200-native-runtimes.md`](plans/008-plan200-native-runtimes.md).
