@@ -177,6 +177,18 @@ backtraces), so `libdw1` on the serving host is optional. Asked Arcwright to add
 the cuda-amd64 template (both the fork's and upstream's Dockerfiles install it). The rebuild
 after that is mostly cache hits.
 
+**Step 2 — FlashInfer, built (2026-12-18):** job `6f516f49` (target `flashinfer-wheel`, branch
+`build/vllm-lil-19f2c20` @ `ee34f61e96`), 2.5 min after a 45-min queue →
+`sha256:5f44e1eca7c5409083a24425945aaedbdea31694e1df91cb2575903f21f0950f` →
+`dist/flashinfer_python-0.7.1+lil.cu130.sm120.gb4c35e6ec1d7-py3-none-any.whl` (65 MB, pure
+Python: 10,285 files of kernel sources and headers; kernels JIT-compile on first use). The fork
+is 258 commits past upstream v0.7.1 (new FP4/MoE/KDA kernels), so stock FlashInfer can't stand
+in. Built per the fork's `ci/lil_wheels/Dockerfile` (EP extras off, its pinned build tools,
+stock torch 2.14.0); **compared with the fork's own release wheel for the same commit: 10,272
+files byte-identical**, only `flashinfer/_build_meta.py` differs (the version string, cu130 vs
+cu134). Its Requires-Dist adds `nccl-extensions`, `nccl4py`, `cuda-tile`,
+`nvidia-cudnn-frontend` and others to the runtime set.
+
 ## Blockers
 
 None for R2/R3. Python 3.14 doesn't matter at build time (the wheels are `cp38-abi3`; the
