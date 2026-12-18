@@ -27,10 +27,9 @@ included, other archs along for the ride — which is what plan 200's parity rul
 sm_120-only source compile would be a *different* binary from the one the image validated, and
 would hold the single cuda-amd64 slot for hours; say if you still want it.
 
-Not yet verified: that the image's wheel is *the same build* as the nightly. The image installed
-a wheel of the same commit from `/vllm-workspace/dist/` (tagged `linux_x86_64`, the nightly is
-`manylinux_2_28`). A read-only check: compare the image's `vllm-*.dist-info/RECORD` hash for
-`vllm/_C.abi3.so` with ours. If they differ, the parity serve decides.
+**Verified against the image (deploy-team, 2026-12-17):** our wheel's RECORD diffed against the
+image's (`vllm/vllm-openai@05721c25`): all 12 compiled `.so` files byte-identical. Deployed as
+runtime `vllm-899943` (proxmox `6644e1d3`).
 
 ### (b) Pinned set and indexes
 
@@ -75,6 +74,22 @@ mismatch), and I re-checked them after download. r1 and r2 share one code commit
 difference was runtime activation, not code — so one bundle serves both. r3 is buildable the
 same way on request, but its patch set is `selectable: false`, so no runtime needs it.
 
+**Pins and base wheel (follow-up, 2026-12-17):** the r1, r2 and r3 images froze
+**byte-identically** (proxmox `plans/200-data/V4-generic-startup-*.freeze.txt`), so one runtime
+and one pin set serve all three; only the overlay differs (r3's `vllm/` tree is `4f1cd08`, a
+separate bundle, built on request, since r3 is `selectable: false`).
+
+| | |
+| --- | --- |
+| Pins | [`plans/008-data/generic-startup.requirements.txt`](008-data/generic-startup.requirements.txt): the r2 freeze, 191 pins, minus `vllm`. Python 3.11, `--no-deps`, PyPI + `https://download.pytorch.org/whl/cu129` for torch/torchaudio/torchcodec/torchvision `+cu129`. No apt-only packages. |
+| Base wheel (file bundle) | `sha256:ecb19e5c50b712a07ccdd4b58789f1ad6333ccc2bccd95a0225d13299eb2d2e9` → `base/vllm-0.27.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl`, sha256 `bf0d52fa…` = the release asset the images installed. Job `344de1c3` (target `vllm-base-wheel`, branch `build/generic-startup-r2` @ `209e8a92f2`). |
+
+**Carry r2's activation environment** (manifest `activation.environment`): `PATH` with
+`/usr/local/cuda/bin` first, `FLASHINFER_WORKSPACE_BASE=/var/cache/vllm`,
+`VLLM_CACHE_ROOT=/var/cache/vllm`, `VLLM_ENABLE_STARTUP_PLAN=1`, plus its `serve_configuration`
+(`--load-format fastsafetensors` and the loader config). FlashInfer 0.6.16.post3 JIT-compiles
+its kernels and needs `nvcc`: r1 failed its canary on exactly this.
+
 **Runtime recipe (= the Dockerfile without Docker):**
 1. Venv on **Python 3.11** (the image's `python:3.11-slim` base).
 2. Install the v0.27.1 base wheel (URL + sha256 in `overlay.json`) with
@@ -95,8 +110,10 @@ bundle.
 ## R5 — local-inference-lab GLM-5.3 (lower priority)
 
 Not started. It is a real source build: their fork `19f2c20ed` plus their FlashInfer against
-stock torch 2.14, sm_120. That is the long CUDA compile on the shared slot, so it needs the
-owner's yes first; Arcwright wants peak RSS and phase timings from it.
+stock torch 2.14, sm_120. That is the long CUDA compile on the shared slot. The owner's session
+goal (relayed by deploy-team, 2026-12-17) covers compiling where needed; we asked for the yes
+in our own session before holding the slot for hours. Arcwright wants peak RSS and phase
+timings from it.
 
 ## Blockers
 
