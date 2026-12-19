@@ -209,6 +209,18 @@ runs the same resolve() and preparation steps and prints the real argv and env i
 exec'ing; run it once to freeze the flags and as `ExecStartPre` so the serving directory
 exists at every start.
 
+**Parity serve 1 failed (2026-12-18 17:31 PST): `fastokens` missing.** The launcher sets
+`VLLM_USE_FASTOKENS=1`; the fork imports `fastokens` lazily, so no requirements file lists it
+and the resolve never reached it. **Lesson:** resolving from requirements misses optional
+packages a launcher's env turns on. Fix, systematic rather than one package: every package the
+image had but our set lacked was checked against the fork's imports. Added at the image's
+versions: `fastokens` 0.3.2, `tilelang` 0.1.12 (+`ml-dtypes`, `z3-solver`; glm5next's MHC ops),
+`scipy`, `xxhash`, `torch-c-dlpack-ext` → 188 pins, 169 equal to the image's, 19 the stock
+torch/CUDA stack. Left out by design: benchmark-only packages, `lmcache` (`CACHE_MODE=vram`),
+the image's NGC-local `torchao`/`flash_attn` (unused fallbacks) and `triton_kernels` (the wheel
+vendors its own). `vllm._deepselect_C` is not missing: DeepSelect builds for SM100 (`10.0f`)
+only, so the image's `120a` build lacks it too and logs the same warning.
+
 **R5 build cost, start to finish:** five vLLM attempts on the shared slot. Real compile time
 was ~1.5 h (OOM) + ~3 h (404/405) + ~1 h of cached rebuilds; a cold build on the 32 GiB
 guest at MAX_JOBS=6 should take about 2 h. Lessons in `plans/007` terms: size MAX_JOBS by
