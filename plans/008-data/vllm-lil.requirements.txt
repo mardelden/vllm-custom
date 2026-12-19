@@ -5,7 +5,7 @@
 # normalize_wheel.py adjusts its wheel (torchaudio and the eight optional device backends
 # dropped; torch/torchvision/FlashInfer/CuTe DSL pinned), plus flashinfer-python[b12x] (the
 # preset's MTP drafter uses B12X), constrained to the image's own versions
-# (proxmox plans/200-data/V3-...freeze.txt): 169 of these 188 pins equal the image's; the other 19
+# (proxmox plans/200-data/V3-...freeze.txt): 170 of these 189 pins equal the image's; the other 19
 # are the stock torch/CUDA stack (torch, torchvision, triton, nvidia-* runtime libs), identical to
 # runtime vllm-899943's. Not listed, installed from Arcwright bundles: vllm (pending) and
 #   flashinfer-python  sha256:5f44e1eca7c5409083a24425945aaedbdea31694e1df91cb2575903f21f0950f
@@ -16,7 +16,8 @@
 # Also pinned, at the image's versions: optional packages the image had and this profile's
 # path imports lazily (so requirements files never list them) -- fastokens (the launcher sets
 # VLLM_USE_FASTOKENS=1; missing, the first parity serve died), tilelang (+ml-dtypes, z3-solver:
-# glm5next's MHC ops), scipy, xxhash, torch-c-dlpack-ext. Not added, by design: vllm._deepselect_C
+# glm5next's MHC ops), scipy, xxhash, torch-c-dlpack-ext, quack-kernels (the DCP indexer's
+# CuTe DSL path: vllm...dsa.dcp_indexer_cutedsl; this preset runs DCP 2). Not added, by design: vllm._deepselect_C
 # (DeepSelect builds for SM100 10.0f only, so neither our 12.0a build nor the image's has it),
 # lmcache (CACHE_MODE=vram), and the image's NGC-local torchao/flash_attn/triton_kernels (the
 # wheel vendors vllm/third_party/triton_kernels; the other two are unused fallbacks here).
@@ -2956,6 +2957,9 @@ pyzmq==27.1.0 \
     --hash=sha256:f605d884e7c8be8fe1aa94e0a783bf3f591b84c24e4bc4f3e7564c82ac25e271 \
     --hash=sha256:fbb4f2400bfda24f12f009cba62ad5734148569ff4949b1b6ec3b519444342e6 \
     --hash=sha256:ff8d114d14ac671d88c89b9224c63d6c4e5a613fe8acd5594ce53d752a3aafe9
+quack-kernels==0.6.5 \
+    --hash=sha256:dd9405a4a6fa35fc3a5a18fe35b46a14b0bf7e3ad9fe2451903e355047ac471d \
+    --hash=sha256:df1ddd31366c82eb9692fe087c671209189dcbde53c909c81a865d4ee66b158d
 referencing==0.37.0 \
     --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231 \
     --hash=sha256:44aefc3142c5b842538163acb373e24cce6632bd54bdb01b21ad5863489f50d8

@@ -221,6 +221,19 @@ the image's NGC-local `torchao`/`flash_attn` (unused fallbacks) and `triton_kern
 vendors its own). `vllm._deepselect_C` is not missing: DeepSelect builds for SM100 (`10.0f`)
 only, so the image's `120a` build lacks it too and logs the same warning.
 
+**Parity serve 2 failed (18:16–18:23 PST): `quack` missing** (`quack-kernels`, the DCP indexer's
+CuTe DSL path; the preset runs DCP 2). My image-vs-set sweep had mapped distribution names to
+module names by swapping `-` for `_` (`quack-kernels` → `quack_kernels`; the module is
+`quack`). Deploy-team's two checks on the real venv caught it: image-vs-venv distributions
+mapped to their real module names, and an import sweep of all 2,593 vllm modules. Added at the
+image's 0.6.5 (pure-Python; its deps already in the set) → 189 pins, 170 equal to the image's.
+Reviewed and left out: `triton_kernels` (vLLM reaches it only through `import_triton_kernels()`,
+which aliases the vendored copy as `triton_kernels`; a direct import fails, which is a sweep
+artifact; MXFP4/gpt-oss only), `_flashmla_C` (FlashMLA builds for 9.0a/10.0f/10.7f/10.0a, not
+sm_120; the image's 120a build lacks it too), OpenTelemetry (only LMCache's port, and LMCache
+is off). **Lesson:** map distributions to import names from their metadata, and prefer a full
+import sweep in the real venv to reasoning about imports.
+
 **R5 build cost, start to finish:** five vLLM attempts on the shared slot. Real compile time
 was ~1.5 h (OOM) + ~3 h (404/405) + ~1 h of cached rebuilds; a cold build on the 32 GiB
 guest at MAX_JOBS=6 should take about 2 h. Lessons in `plans/007` terms: size MAX_JOBS by
