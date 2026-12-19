@@ -177,6 +177,31 @@ backtraces), so `libdw1` on the serving host is optional. Asked Arcwright to add
 the cuda-amd64 template (both the fork's and upstream's Dockerfiles install it). The rebuild
 after that is mostly cache hits.
 
+**Attempts 3–5 (2026-12-18, 32 GiB guest, MAX_JOBS=6) and the wheel.**
+- `f7818331` (15:27–15:43 PST, template `tpl-24084-006538` with `libdw-dev`): 405/405, then
+  DeepJIT's `exception.hpp` failed on `#include <format>`, a C++20 header GCC 12's libstdc++
+  lacks. Fix: only `tools/build_deepgemm_C.py` uses `g++-13` (via `VLLM_DEEPGEMM_CXX`), so
+  CMake keeps `/usr/bin/c++` and the cache stays valid.
+- `51d93691` (15:54–16:16): **built**, but DeepGEMM's `_C` then needed `GLIBCXX_3.4.31`
+  (three `_Float128` `std::to_chars` overloads from `<format>`), above vllm-code's Debian 12
+  libstdc++ (3.4.30). Fix: link that module alone with `-static-libstdc++
+  -Wl,--exclude-libs,ALL` (Arcwright's documented route).
+- **`a072f873` (16:17–16:39) — the R5 wheel:** bundle
+  `sha256:ca64dbd555e2d139d040d60a3d23f309ca579108be3e316cc0084d758ab89240` →
+  `vllm-0.1.dev21823+g19f2c20ed-cp38-abi3-linux_x86_64.whl` (sha256 `cbbcec44…`), branch
+  `build/vllm-lil-19f2c20` @ `a539f4877c`. sccache 3,204 hits / 3 misses; peak 3.6 GiB.
+  Verified: 3,146 Python files equal the fork commit; every module needs ≤ `GLIBCXX_3.4.21`
+  and DeepGEMM's `_C` has no `libstdc++.so` dependency; metadata pins torch 2.14.0 /
+  torchvision 0.29.2 / torchaudio 2.11.1 / flashinfer 0.7.1 / CuTe DSL 4.7.1. Wheel entry and
+  import checks sent to deploy-team.
+
+**R5 build cost, start to finish:** five vLLM attempts on the shared slot. Real compile time
+was ~1.5 h (OOM) + ~3 h (404/405) + ~1 h of cached rebuilds; a cold build on the 32 GiB
+guest at MAX_JOBS=6 should take about 2 h. Lessons in `plans/007` terms: size MAX_JOBS by
+measured per-job memory (~4 GiB for the CUTLASS sm120 kernels); keep the compiler identity
+fixed so sccache carries across attempts; check the runtime host's libstdc++ ceiling, not
+only the builder's.
+
 **Step 2 — FlashInfer, built (2026-12-18):** job `6f516f49` (target `flashinfer-wheel`, branch
 `build/vllm-lil-19f2c20` @ `ee34f61e96`), 2.5 min after a 45-min queue →
 `sha256:5f44e1eca7c5409083a24425945aaedbdea31694e1df91cb2575903f21f0950f` →

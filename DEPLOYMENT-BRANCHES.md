@@ -351,3 +351,9 @@ plan 188), not on `vllm-build`, a serving box, or a local `docker build`.
 - **`build/generic-startup-r3` → target `vllm-overlay`** — the r3 overlay trees (quarantined
   release, converted for plan 200),
   `sha256:16c695f782509ec04953a8b57bf6c38909bcdd95a2dcecec4cfe9006404cac2e`.
+- **`build/vllm-lil-19f2c20`** — local-inference-lab/vllm@19f2c20ed + build config: runtime
+  `vllm-lil` (plan 200, R5). vLLM wheel
+  `sha256:ca64dbd555e2d139d040d60a3d23f309ca579108be3e316cc0084d758ab89240` (sm_120a source
+  compile, stock torch 2.14.0) and FlashInfer
+  `sha256:5f44e1eca7c5409083a24425945aaedbdea31694e1df91cb2575903f21f0950f`
+  (local-inference-lab/flashinfer@b4c35e6). Details: `plans/008`.
