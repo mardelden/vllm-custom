@@ -195,6 +195,20 @@ after that is mostly cache hits.
   torchvision 0.29.2 / torchaudio 2.11.1 / flashinfer 0.7.1 / CuTe DSL 4.7.1. Wheel entry and
   import checks sent to deploy-team.
 
+**Launch-time preparation (found 2026-12-18, before the parity serve).** `--print-config`
+does not show the command the launcher really runs. Its `execute()` runs
+`prepare_csf_checkpoint`, `resolve_draft_subfolder` and `resolve_draft_moe_backend` first, and
+each rebuilds `plan.argv`. For this build (NVFP4-CSF read through ModelOpt recipes, no
+`nvfp4_csf` format registered; the fork registers `mxfp4_csf`) that turns `--quantization
+nvfp4_csf --load-format nvfp4_csf` into `modelopt_mixed` / `instanttensor` (both exist in the
+fork, `instanttensor` is pinned), points `--model` at generated serving files under
+`/tmp/lil-csf/<name>-<sha12>-recipes` (recreated each launch, a stable name for a stable
+snapshot path), drops `--revision` and resolves the in-checkpoint MTP drafter. Frozen
+`nvfp4_csf` flags would fail argument validation. Fix: `plans/008-data/lil-launch-argv.py`
+runs the same resolve() and preparation steps and prints the real argv and env instead of
+exec'ing; run it once to freeze the flags and as `ExecStartPre` so the serving directory
+exists at every start.
+
 **R5 build cost, start to finish:** five vLLM attempts on the shared slot. Real compile time
 was ~1.5 h (OOM) + ~3 h (404/405) + ~1 h of cached rebuilds; a cold build on the 32 GiB
 guest at MAX_JOBS=6 should take about 2 h. Lessons in `plans/007` terms: size MAX_JOBS by
