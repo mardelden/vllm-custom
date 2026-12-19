@@ -26,8 +26,12 @@ build:
   # tools/build_deepgemm_C.py alone is pointed at g++-13 (VLLM_DEEPGEMM_CXX), so the CMake
   # build keeps /usr/bin/c++ (GCC 12, as cached) and no other step sees a new compiler. The
   # runtime host is Debian 12 (libstdc++ up to GLIBCXX_3.4.30), so the GLIBCXX each compiled
-  # module needs is printed for the record. Memory and load are sampled every 15 s with a
-  # running peak, and phases are stamped (Arcwright plan 012).
+  # module needs is printed for the record. Job 51d93691 showed DeepGEMM's _C alone needing
+  # GLIBCXX_3.4.31 (three _Float128 std::to_chars overloads <format> instantiates), so that one
+  # link takes GCC 13's libstdc++ statically with its symbols hidden (-static-libstdc++
+  # -Wl,--exclude-libs,ALL, Arcwright's documented route); every other module stays dynamic
+  # on GCC 12. Memory and load are sampled every 15 s with a running peak, and phases are
+  # stamped (Arcwright plan 012).
   command: >-
     set -eu;
     T0=$(date +%s);
@@ -53,7 +57,9 @@ build:
     grep -nE '^torch(audio|vision)?==' requirements/cuda.txt;
     sed -i 's/os.environ.get("CXX", "g++")/os.environ.get("VLLM_DEEPGEMM_CXX", "g++")/' tools/build_deepgemm_C.py;
     grep -n VLLM_DEEPGEMM_CXX tools/build_deepgemm_C.py;
-    PATH="$PWD/.wheel-venv/bin:$PATH" VLLM_DEEPGEMM_CXX=g++-13
+    printf '#!/bin/sh\nexec g++-13 "$@" -static-libstdc++ -Wl,--exclude-libs,ALL\n' > "$TMPDIR/deepgemm-cxx";
+    chmod +x "$TMPDIR/deepgemm-cxx"; cat "$TMPDIR/deepgemm-cxx";
+    PATH="$PWD/.wheel-venv/bin:$PATH" VLLM_DEEPGEMM_CXX="$TMPDIR/deepgemm-cxx"
     VLLM_TARGET_DEVICE=cuda MAX_JOBS="$JOBS" NVCC_THREADS=1 CMAKE_BUILD_PARALLEL_LEVEL="$JOBS"
     TORCH_CUDA_ARCH_LIST=12.0a
     CMAKE_ARGS="-DCMAKE_CUDA_ARCHITECTURES=120a -DFETCHCONTENT_BASE_DIR=$TMPDIR/fetchcontent -DVLLM_BUILD_CUTLASS_SCALED_MM_C2X=OFF"
@@ -68,7 +74,8 @@ build:
     .wheel-venv/bin/python -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]);
     [z.extract(n, sys.argv[2]) for n in z.namelist() if n.endswith(".so")]' dist/*.whl "$TMPDIR/sochk";
     find "$TMPDIR/sochk" -name '*.so' | sort | while read -r so; do
-    echo "GLIBCXX $(objdump -T "$so" | grep -oE 'GLIBCXX_3[.]4[.][0-9]+' | sort -t. -k3 -n -u | tail -1) ${so#$TMPDIR/sochk/}"; done
+    echo "GLIBCXX $(objdump -T "$so" | grep -oE 'GLIBCXX_3[.]4[.][0-9]+' | sort -t. -k3 -n -u | tail -1) ${so#$TMPDIR/sochk/}"; done;
+    objdump -p "$TMPDIR"/sochk/vllm/third_party/deep_gemm/_C*.so | grep NEEDED
   outputs: [dist]
 dependencies: []
 tags: []
