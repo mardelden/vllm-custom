@@ -43,6 +43,10 @@ precompiled method as R2 ([`plans/008`](008-plan200-native-runtimes.md)).
     - Glimmer `sha256:9898e88829f36c6c35b7d0a822a611202b73b13ad720419c990288c0294b98af`
       (`…g9a768a060.gate2`).
   - `thinking_token_budget: 0` is unchanged; the sampler enforces it.
+  - **Verified live (gate2, ~20:00 PST):** all 5 disable probes → 400 "thinking can't be disabled"
+    on both models. Glimmer passes 13/13; NemoChonk matches except the stock Mistral
+    `chat_template_kwargs` refusal. Still to check: a real Claude Code session, which needs
+    a lucerna key for vllm-custom (requested from deploy).
 - **Profiles:** keep NemoChonk mtp2 and retire nomtp and mtp3. Glimmer: dflash8; drop kvnvfp4swa.
   Neither build has the reasoning-effort gate yet, so add it before a profile becomes standing.
 - **Incident:** the first Glimmer start JIT-compiled FlashInfer with unbounded ninja and starved pve-ai.
