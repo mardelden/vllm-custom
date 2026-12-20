@@ -1,0 +1,38 @@
+id: vllm-wheel
+path: .
+language: python
+build:
+  profile: cuda-amd64
+  # Python-only wheel: this commit's vllm/ package + the compiled extensions and Rust
+  # frontend of the base wheel (VLLM_USE_PRECOMPILED). Nothing is compiled.
+  # Line: Muse Glimmer 1.5 = vllm-project/vllm draft PR #75696 @9a768a06 (3 commits, one
+  # file: vllm/model_executor/models/muse_glimmer.py) on upstream main 0baddc7050. The PR
+  # touches Python only, so the base is upstream's own nightly wheel for that merge base:
+  # this commit's Python with that nightly's compiled extensions, byte for byte.
+  # setup.py imports torch and needs torch.version.cuda set to choose
+  # requirements/cuda.txt; PyPI's torch 2.14.0 is the CUDA 13.0 build the image ran.
+  # Version: what upstream's describe gives the PR head (base dev259 + 3 commits), with
+  # vLLM's own `.precompiled` suffix. Upstream now tags abi3 wheels cp311.
+  # SOURCE_DATE_EPOCH is the commit's time, so rebuilds give one digest. The guest's
+  # caches live in /build/cache (Arcwright fa4ba3a); HOME is left alone.
+  command: >-
+    set -eu;
+    BASE_WHEEL=https://wheels.vllm.ai/0baddc70506291acb8871dd02b444fe83e13fa4f/vllm-0.36.0rc1.dev259%2Bg0baddc705-cp311-abi3-manylinux_2_28_x86_64.whl;
+    BASE_VERSION=0.36.0rc1.dev262+g9a768a060;
+    SOURCE_EPOCH=1797557917;
+    python3.12 -m venv .wheel-venv;
+    .wheel-venv/bin/pip install --quiet --upgrade pip uv;
+    .wheel-venv/bin/uv pip install --python .wheel-venv/bin/python --quiet torch==2.14.0
+    'cmake>=3.26.1' ninja 'packaging>=24.2' 'setuptools>=77.0.3,<81.0.0'
+    'setuptools-scm>=8.0' 'setuptools-rust>=1.9.0' wheel jinja2;
+    .wheel-venv/bin/python -c 'import torch; print("build torch", torch.__version__, "cuda", torch.version.cuda)';
+    VLLM_TARGET_DEVICE=cuda VLLM_USE_PRECOMPILED=1
+    VLLM_PRECOMPILED_WHEEL_LOCATION="$BASE_WHEEL"
+    SETUPTOOLS_SCM_PRETEND_VERSION="$BASE_VERSION"
+    SOURCE_DATE_EPOCH="$SOURCE_EPOCH"
+    .wheel-venv/bin/python setup.py bdist_wheel --dist-dir=dist --py-limited-api=cp311;
+    ls -l dist;
+    sha256sum dist/*.whl
+  outputs: [dist]
+dependencies: []
+tags: []
