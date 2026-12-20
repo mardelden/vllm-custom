@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+import os
 import copy
 import math
 from typing import Any
@@ -433,7 +434,9 @@ def _remap_mistral_large5_args(config: dict[str, Any]) -> dict[str, Any]:
     if (config.get("converted") or {}).get("PackMxfp4RoutedExperts"):
         config["quantization_config"] = {
             "quant_method": "mistral_large5",
-            "mxfp8_linears": bool(quantization),
+            # LAB: see VLLM_ML5_TRUNK in mistral_large5/nvidia/model.py.
+            "mxfp8_linears": bool(quantization)
+            or os.environ.get("VLLM_ML5_TRUNK", "") == "mxfp8",
         }
     elif quantization:
         raise ValueError(

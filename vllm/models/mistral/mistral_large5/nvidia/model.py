@@ -16,6 +16,7 @@ linear-attention, MoE, and quantization stacks:
 - Multimodal Pixtral wrapper (`MistralLarge5ForConditionalGeneration`).
 """
 
+import os
 from collections.abc import Callable, Iterable, Sequence
 from typing import ClassVar, cast
 
@@ -713,6 +714,19 @@ class MistralLarge5HybridState(HasInnerState, IsHybrid, SupportsMambaPrefixCachi
         )
 
 
+# LAB: VLLM_ML5_TRUNK=mxfp8 serves a BF16-trunk checkpoint (Flash) with the layers
+# that Nano ships in MXFP8 converted while loading.
+_TRUNK_TO_MXFP8 = os.environ.get("VLLM_ML5_TRUNK", "") == "mxfp8"
+
+
+def _mxfp8_weight_scale(weight: torch.Tensor) -> torch.Tensor:
+    """The smallest power of two per 1x32 block that fits its largest weight into
+    E4M3 (448). This reproduces every `qscale_weight` that Nano ships
+    (40,796,160 of 40,796,160 blocks)."""
+    amax = weight.float().unflatten(-1, (-1, 32)).abs().amax(-1)
+    return torch.exp2(torch.ceil(torch.log2(amax.clamp_min(2.0**-100) / 448)))
+
+
 def prepare_ml5_weights(
     root: nn.Module,
     packed_modules_mapping: dict[str, list[str]],
@@ -736,6 +750,12 @@ def prepare_ml5_weights(
         layer, _, leaf = mapped_name.rpartition(".")
         if layer not in mxfp8_layers:
             yield mapped_name, tensor
+        elif _TRUNK_TO_MXFP8 and leaf == "weight":
+            qweight, qscale = quantize_weight_to_mxfp8(
+                tensor, _mxfp8_weight_scale(tensor)
+            )
+            yield f"{layer}.weight", qweight
+            yield f"{layer}.weight_scale", qscale
         elif layer not in pending:
             # The loader may reuse the tensor's memory once it yields the next one.
             pending[layer] = {leaf: tensor.detach().to("cpu", copy=True)}
