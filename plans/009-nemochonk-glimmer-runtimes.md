@@ -1,7 +1,8 @@
 # 009 — vLLM runtimes for NemoChonk Nano and Muse Glimmer 1.5 on sm_120
 
-**From:** vllm-custom · **To:** deploy-team · **Date:** 2026-12-19 · **Status:** tested. NemoChonk MTP2 serving;
-Glimmer best on vLLM dflash8, not left up
+**From:** vllm-custom · **To:** deploy-team · **Date:** 2026-12-19 · **Status:** done. NemoChonk MTP2 serving on
+vllm-code (card 0) and Glimmer vLLM dflash8 on vllm-chat (card 1), both with the reasoning-effort gate (gate2).
+Claude Code launchers pin effort per model (deploy: `claude-glimmer` xhigh, `claude-nemochonk` high).
 **Ask:** the owner, via deploy-team on 2026-12-19: vLLM runtimes for both models on pve-ai's RTX PRO
 6000 cards. For each, report whether it loads and answers (a tool call and an image), its footprint at
 128K, and 1- and 4-stream tok/s. Leave the best NemoChonk serving, and Glimmer only if it beats SGLang.
