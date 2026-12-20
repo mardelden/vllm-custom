@@ -19,8 +19,8 @@ build:
   command: >-
     set -eu;
     BASE_WHEEL=https://wheels.vllm.ai/ca8a384c54e9f6dd680e9c79d8026667dd28de05/vllm-0.36.0rc1.dev386%2Bgca8a384c5-cp311-abi3-manylinux_2_28_x86_64.whl;
-    BASE_VERSION=0.36.0rc1.dev386+gca8a384c5.nemochonk;
-    SOURCE_EPOCH=1797614993;
+    BASE_VERSION=0.36.0rc1.dev386+gca8a384c5.nemochonk.gate;
+    SOURCE_EPOCH=1797734523;
     python3.12 -m venv .wheel-venv;
     .wheel-venv/bin/pip install --quiet --upgrade pip uv;
     .wheel-venv/bin/uv pip install --python .wheel-venv/bin/python --quiet torch==2.14.0
