@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, cast, overload
 
 from typing_extensions import TypeVar
 
+from vllm.entrypoints.reasoning_effort import validate_reasoning_effort
 from vllm.exceptions import VLLMValidationError
 from vllm.inputs import (
     EmbedsInput,
@@ -647,6 +648,8 @@ class BaseRenderer(ABC, Generic[_T]):
             chat_template_kwargs=filter_unset_kwargs(chat_params.chat_template_kwargs),
         )
         effort = chat_params.reasoning_effort
+        # Check the level the client asked for, before any operator map.
+        validate_reasoning_effort({"reasoning_effort": effort})
         if config is not None:
             effort = config.resolve_reasoning_effort(effort)
         if effort is not None:
@@ -669,9 +672,11 @@ class BaseRenderer(ABC, Generic[_T]):
             )
         if template_kwargs:
             defaults = merge_kwargs(defaults, template_kwargs)
-        return chat_params.with_defaults(
+        resolved = chat_params.with_defaults(
             defaults, default_mm_processor_kwargs=mm_processor_kwargs
         )
+        validate_reasoning_effort(resolved.chat_template_kwargs)
+        return resolved
 
     def validate_chat_template(
         self,
