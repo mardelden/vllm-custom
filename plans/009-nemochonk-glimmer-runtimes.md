@@ -183,3 +183,33 @@ its NVFP4-KV prefill and XQA variants, which are not in FlashInfer's AOT cache (
 It does not pay off here: with the same 15.4 GiB, vLLM sized 436K tokens of KV against 702K for the
 default cache, and throughput is no better than dflash15's. Meta's recipe also notes that
 with the drafter on it "adds little capacity".
+
+## Benchmark profiles (owner request, 2026-12-19 evening)
+
+Added by deploy-team (proxmox 688d57a2) for the owner's own benchmarks. Both are `on_demand: false`, so they
+start only through servectl. Each was served once on its card, then the standing profile was re-served.
+
+- **Glimmer BF16:** `vllm-chat/muse-glimmer1.5-30b-bf16-dflash8-128k`.
+  - Weights `meta-models/Muse-Glimmer-1.5-30B` @4bc2b405 (56 GB) and the BF16 drafter `-assistant` @f8417c12
+    (5.2 GB), already in the shared HF cache. beast01 has them too.
+  - Template and generation config are identical to NVFP4's, so the effort list is the same.
+- **NemoChonk as Mistral ships it:** `vllm-code/nemochonk-nano-95b-mxfp4-gdpbf16-mtp2-256k`, with
+  `VLLM_ML5_GDP=bf16`. `VLLM_ML5_GDP` moved from the runtime env to each profile: mtp2 = mxfp8, gdpbf16 = bf16.
+  - Mistral publishes no BF16 NemoChonk. Nano's native form is MXFP8 linears and attention projections
+    (`fp8_e4m3`, block 32, UE8M0), MXFP4 routed experts (`experts_fake_quant: mxfp4`, QAT) and BF16 GDP layers.
+  - So the GDP conversion is the only quality-relevant choice, and these two profiles A/B it.
+
+| Profile | Tool | Image | 120K | 1 stream tok/s | 4 streams aggregate | GPU | KV tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| NemoChonk mtp2 (GDP mxfp8, standing) | ✓ | ✓ | ✓ 7–8 s | 217 | 584 | 82.9 GB | 3.42M |
+| NemoChonk gdpbf16 (as shipped) | ✓ | ✓ | ✓ 7.3 s | 188.5 (186–189) | 527 (524–550) | 82.9 GB | 3.15M |
+| Glimmer NVFP4 dflash8 (standing) | ✓ | ✓ | ✓ 15–19 s | 233 | 707 | 35.2 GB | 702K |
+| Glimmer BF16 dflash8 | ✓ | ✓ | ✓ 29.7 s | 83 (74–88) | 263 (257–288) | 73.1 GB | 468K |
+
+- The GDP MXFP8 conversion is worth about +15% on one stream and +11% at four. Its accuracy cost is
+  unmeasured here.
+- BF16 Glimmer is about 2.8× slower than NVFP4, which fits a bandwidth-bound decode.
+- The gate checks pass on both new profiles (NemoChonk: only the stock Mistral `chat_template_kwargs` refusal).
+- vllm-chat has 64 GiB of RAM. The BF16 load filled the page cache to `memory.high`, with anonymous memory at
+  3–5 GiB and ~9 GiB during encoder profiling. That caused ~20 s of reclaim stalls (PSI full avg10 up to 37%);
+  it worked.
