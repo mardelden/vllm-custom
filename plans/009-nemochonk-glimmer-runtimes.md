@@ -31,6 +31,18 @@ precompiled method as R2 ([`plans/008`](008-plan200-native-runtimes.md)).
     NemoChonk: `medium` → 400 on all four; `high` → 200 on chat, Responses and Anthropic. Raw
     `chat_template_kwargs` on NemoChonk is refused by the Mistral tokenizer for any content (stock
     `validate_request_params`), so effort goes through the other three surfaces.
+- **Thinking-disable rejection (owner ruling, 2026-12-19).** When the vocabulary lacks `none`, every
+  request for no reasoning now gets a 400: "thinking can't be disabled on this deployment …".
+  - Covered: `reasoning_effort: "none"` on any surface, `enable_thinking`/`thinking: false` in
+    `chat_template_kwargs`, and Anthropic `thinking.type` `disabled`/`between_tools`. The Anthropic
+    adapter used to map those to `low`.
+  - Code: commit `0aec6089a8` (Glimmer `4f358c81a3`).
+  - Wheels, verified:
+    - NemoChonk `sha256:cddf3a3af436ca7b915771ae78e9bdddaa58a7812434be01697e971e6e828975`
+      (`…nemochonk.gate2`).
+    - Glimmer `sha256:9898e88829f36c6c35b7d0a822a611202b73b13ad720419c990288c0294b98af`
+      (`…g9a768a060.gate2`).
+  - `thinking_token_budget: 0` is unchanged; the sampler enforces it.
 - **Profiles:** keep NemoChonk mtp2 and retire nomtp and mtp3. Glimmer: dflash8; drop kvnvfp4swa.
   Neither build has the reasoning-effort gate yet, so add it before a profile becomes standing.
 - **Incident:** the first Glimmer start JIT-compiled FlashInfer with unbounded ninja and starved pve-ai.

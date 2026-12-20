@@ -226,9 +226,10 @@ behaves exactly as it does today.
   - It fails at startup in `ChatTemplateConfig` on a bad default.
   - The test moved to `tests/renderers/`.
   - Use the port for any base that has `ChatParams.reasoning_effort`.
-  - Known gap, upstream: the Anthropic adapter maps `thinking.type=disabled` to a probed
-    effort, which is `low` when `none` isn't declared. That is a silent fold the gate
-    doesn't see.
+  - Follow-up `0aec6089a8` (owner ruling): with no `none` declared, every request for no
+    reasoning gets a 400. That covers effort `none`, `enable_thinking`/`thinking` false, and
+    Anthropic `thinking.type` disabled/between_tools, which the adapter used to map to a
+    probed `low`.
 - **Default-safe:** env unset or empty = stock passthrough; the branch is a
   no-op until a deployment declares its vocabulary.
 - **Deployment status (2026-09-01):** fleet declarations are live (proxmox
