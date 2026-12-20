@@ -33,6 +33,7 @@ restore.
 | [005](005-isolate-model-and-platform-specific-workarounds.md) | Keep model and platform workarounds narrow, gated, and upstream-aware |
 | [006](006-package-patches-as-immutable-release-contracts.md) | Package source patches as immutable release contracts |
 | [007](007-lesson-measure-the-whole-startup-critical-path.md) | Measure the complete startup critical path and name every cache state |
+| [008](008-lesson-ship-flashinfer-aot-kernels-with-native-runtimes.md) | Ship FlashInfer's AOT kernels with every native runtime; bound JIT with MAX_JOBS |
 
 ## Complete local branch ledger
 
