@@ -45,8 +45,16 @@ precompiled method as R2 ([`plans/008`](008-plan200-native-runtimes.md)).
   - `thinking_token_budget: 0` is unchanged; the sampler enforces it.
   - **Verified live (gate2, ~20:00 PST):** all 5 disable probes → 400 "thinking can't be disabled"
     on both models. Glimmer passes 13/13; NemoChonk matches except the stock Mistral
-    `chat_template_kwargs` refusal. Still to check: a real Claude Code session, which needs
-    a lucerna key for vllm-custom (requested from deploy).
+    `chat_template_kwargs` refusal.
+  - **Real Claude Code 2.1.325 session** (`claude -p`, pointed straight at each engine through a logging
+    proxy; a 3-turn task with tools, then a forced `/compact`):
+    - Every request, main loop and compaction alike, sends `thinking: {type: adaptive}` and
+      `output_config.effort` set to the session effort. Nothing sends thinking disabled, so the
+      ruling breaks no routine call seen here. Title and summary calls (interactive only) were
+      not exercised.
+    - Claude Code's default effort is `xhigh`. NemoChonk doesn't declare it, so every default
+      request gets the gate's 400. With `--effort high` or `max` it works.
+    - The NemoChonk harness profile must pin Claude Code's effort. Glimmer works at the default.
 - **Profiles:** keep NemoChonk mtp2 and retire nomtp and mtp3. Glimmer: dflash8; drop kvnvfp4swa.
   Neither build has the reasoning-effort gate yet, so add it before a profile becomes standing.
 - **Incident:** the first Glimmer start JIT-compiled FlashInfer with unbounded ninja and starved pve-ai.
