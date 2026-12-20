@@ -61,7 +61,17 @@ def _b12x_activation_name(activation: MoEActivation) -> str:
         return "silu"
     if activation in (MoEActivation.RELU2, MoEActivation.RELU2_NO_MUL):
         return "relu2"
+    if activation == MoEActivation.CLAMPED_RELU2_NO_MUL:
+        return "clamped_relu2"
     return activation.value
+
+
+def _clamp_options(activation: MoEActivation, limit: float | None) -> dict[str, float]:
+    """LAB: b12x takes the tanh clamp of CLAMPED_RELU2 as `relu2_clamp_scale`."""
+    if activation != MoEActivation.CLAMPED_RELU2_NO_MUL:
+        return {}
+    assert limit is not None, "CLAMPED_RELU2 needs activation_clamped_relu2_limit"
+    return {"relu2_clamp_scale": float(limit)}
 
 
 def _b12x_scratch_nbytes(plan: Any) -> int:
@@ -84,10 +94,12 @@ def _b12x_moe_execution_plan(
     swiglu_limit: float | None,
     swiglu_alpha: float | None,
     swiglu_beta: float | None,
+    **clamp_options: float,
 ) -> Any:
     fused_moe = _require_b12x_fused_moe()
 
     return fused_moe.plan_execution(
+        **clamp_options,
         num_tokens=max(int(tokens), 1),
         num_topk=int(topk),
         device=prepared.w1_fp4.device,
@@ -341,6 +353,7 @@ class B12xExperts(mk.FusedMoEExpertsModular):
             MoEActivation.SITU,
             MoEActivation.RELU2,
             MoEActivation.RELU2_NO_MUL,
+            MoEActivation.CLAMPED_RELU2_NO_MUL,
         ):
             return None, None, None
 
@@ -600,8 +613,9 @@ class B12xExperts(mk.FusedMoEExpertsModular):
             if moe_config.activation not in (
                 MoEActivation.SILU,
                 MoEActivation.SITU,
+                MoEActivation.CLAMPED_RELU2_NO_MUL,
             ):
-                return False, "MXFP4 W4A8 supports only SiLU and SiTU"
+                return False, "MXFP4 W4A8 supports only SiLU, SiTU and clamped ReLU2"
             if (
                 moe_config.hidden_dim % 256 != 0
                 or moe_config.intermediate_size_per_partition % 32 != 0
@@ -668,6 +682,7 @@ class B12xExperts(mk.FusedMoEExpertsModular):
             MoEActivation.SITU,
             MoEActivation.SWIGLUOAI_UNINTERLEAVE,
             MoEActivation.RELU2_NO_MUL,
+            MoEActivation.CLAMPED_RELU2_NO_MUL,
         )
 
     @staticmethod
@@ -759,6 +774,9 @@ class B12xExperts(mk.FusedMoEExpertsModular):
                 swiglu_limit=limit,
                 swiglu_alpha=alpha,
                 swiglu_beta=beta,
+                **_clamp_options(
+                    activation, self.moe_config.activation_clamped_relu2_limit
+                ),
                 frozen=True,
             )
         )
@@ -827,6 +845,9 @@ class B12xExperts(mk.FusedMoEExpertsModular):
                 swiglu_limit=limit,
                 swiglu_alpha=alpha,
                 swiglu_beta=beta,
+                **_clamp_options(
+                    activation, self.moe_config.activation_clamped_relu2_limit
+                ),
             )
             signature = (execution_plan.implementation, execution_plan.execution)
             launch_tokens.setdefault(signature, tokens)
