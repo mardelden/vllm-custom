@@ -1,0 +1,39 @@
+id: vllm-wheel
+path: .
+language: python
+build:
+  profile: cuda-amd64
+  # Python-only wheel: this commit's vllm/ package + the compiled extensions and Rust
+  # frontend of the base wheel (VLLM_USE_PRECOMPILED). Nothing is compiled.
+  # Line: NemoChonk Nano for sm_120 = upstream main ca8a384c5 (PR #75326, NemoChonk, merged)
+  # + open PRs #75384 and #75378 + six reviewed sm_12x patches from the community recipe
+  # huggingface.co/willyb23/NemoChonk-Nano-95B-RTX-PRO-6000-vLLM (0002, 0006-0010; 0012's
+  # silent effort folding left out; 0014 already upstream). All Python, so the base is the
+  # ca8a384c5 nightly: our Python with that nightly's compiled extensions.
+  # setup.py imports torch and needs torch.version.cuda set to choose
+  # requirements/cuda.txt; PyPI's torch 2.14.0 is the CUDA 13.0 build the image ran.
+  # Version: what upstream's describe gives the PR head (base dev259 + 3 commits), with
+  # vLLM's own `.precompiled` suffix. Upstream now tags abi3 wheels cp311.
+  # SOURCE_DATE_EPOCH is the commit's time, so rebuilds give one digest. The guest's
+  # caches live in /build/cache (Arcwright fa4ba3a); HOME is left alone.
+  command: >-
+    set -eu;
+    BASE_WHEEL=https://wheels.vllm.ai/ca8a384c54e9f6dd680e9c79d8026667dd28de05/vllm-0.36.0rc1.dev386%2Bgca8a384c5-cp311-abi3-manylinux_2_28_x86_64.whl;
+    BASE_VERSION=0.36.0rc1.dev386+gca8a384c5.nemochonk;
+    SOURCE_EPOCH=1797614993;
+    python3.12 -m venv .wheel-venv;
+    .wheel-venv/bin/pip install --quiet --upgrade pip uv;
+    .wheel-venv/bin/uv pip install --python .wheel-venv/bin/python --quiet torch==2.14.0
+    'cmake>=3.26.1' ninja 'packaging>=24.2' 'setuptools>=77.0.3,<81.0.0'
+    'setuptools-scm>=8.0' 'setuptools-rust>=1.9.0' wheel jinja2;
+    .wheel-venv/bin/python -c 'import torch; print("build torch", torch.__version__, "cuda", torch.version.cuda)';
+    VLLM_TARGET_DEVICE=cuda VLLM_USE_PRECOMPILED=1
+    VLLM_PRECOMPILED_WHEEL_LOCATION="$BASE_WHEEL"
+    SETUPTOOLS_SCM_PRETEND_VERSION="$BASE_VERSION"
+    SOURCE_DATE_EPOCH="$SOURCE_EPOCH"
+    .wheel-venv/bin/python setup.py bdist_wheel --dist-dir=dist --py-limited-api=cp311;
+    ls -l dist;
+    sha256sum dist/*.whl
+  outputs: [dist]
+dependencies: []
+tags: []
