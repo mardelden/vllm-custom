@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from vllm.entrypoints.reasoning_effort import validate_reasoning_effort
 from vllm.exceptions import VLLMValidationError
 from vllm.renderers.params import (
     ChatParams,
@@ -61,6 +62,7 @@ class ChatTemplateConfig:
         self._validate_content_format(self.chat_template_content_format)
 
         validate_reasoning_effort_map(reasoning_effort_map)
+        validate_reasoning_effort(default_chat_template_kwargs)
 
     @classmethod
     def resolve_offline_chat_template_config(
