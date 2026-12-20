@@ -357,3 +357,14 @@ plan 188), not on `vllm-build`, a serving box, or a local `docker build`.
   compile, stock torch 2.14.0) and FlashInfer
   `sha256:5f44e1eca7c5409083a24425945aaedbdea31694e1df91cb2575903f21f0950f`
   (local-inference-lab/flashinfer@b4c35e6). Details: `plans/008`.
+- **`build/nemochonk`** — upstream `ca8a384c5` (NemoChonk PR #75326 merged) + open PRs #75384
+  and #75378 + community sm_12x patches 0002, 0006–0010 (not 0012: it folds reasoning efforts)
+  + build config. vLLM wheel
+  `sha256:0d8793fe1a2de05659abf31f8303638255dd661e8736cba80164178a9d9a2129` (precompiled from
+  the `ca8a384c5` nightly). Target `b12x-overlay`:
+  `sha256:8797a5d4c0b76dc3fd5a6c962df56668ded188ce2269d15d3de01cc8b39bd92f`
+  (local-inference-lab/flashinfer `680fd23a` + PRs 591/592/593). Runtime `vllm-nemochonk`;
+  `nemochonk-nano-95b-mxfp4-mtp2-256k` serving on pve-ai card 0 since 2026-12-19. Details: `plans/009`.
+- **`build/glimmer-75696`** — upstream `0baddc705` + draft PR #75696 (Muse Glimmer 1.5) + build
+  config. vLLM wheel `sha256:1d885ba2f6d4dd40665ce4184ae38ffb7934c431dc82f462d641cf957b73af24`.
+  Runtime `vllm-glimmer15`; tested only (best: DFlash 8). Details: `plans/009`.
