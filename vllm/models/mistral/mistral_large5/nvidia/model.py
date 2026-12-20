@@ -717,6 +717,8 @@ class MistralLarge5HybridState(HasInnerState, IsHybrid, SupportsMambaPrefixCachi
 # LAB: VLLM_ML5_TRUNK=mxfp8 serves a BF16-trunk checkpoint (Flash) with the layers
 # that Nano ships in MXFP8 converted while loading.
 _TRUNK_TO_MXFP8 = os.environ.get("VLLM_ML5_TRUNK", "") == "mxfp8"
+# VLLM_ML5_GDP=mxfp8 also converts the GDP (linear attention) projections, which
+# Mistral keeps in BF16 in both models: see gdp.py.
 
 
 def _mxfp8_weight_scale(weight: torch.Tensor) -> torch.Tensor:
@@ -736,11 +738,14 @@ def prepare_ml5_weights(
     """Map checkpoint names and quantize the weights of MXFP8 layers, which are
     stored in BF16 next to their `qscale_weight`."""
     mxfp8_layers: set[str] = set()
+    gdp_layers: set[str] = set()  # MXFP8 layers of which no checkpoint has scales
     for name, module in root.named_modules():
         if isinstance(module, LinearBase) and module.weight.dtype == MXFP8_VALUE_DTYPE:
             parent, dot, leaf = name.rpartition(".")
             shards = packed_modules_mapping.get(leaf, [leaf])
             mxfp8_layers.update(f"{parent}{dot}{shard}" for shard in shards)
+            if hasattr(root.get_submodule(parent), "wqkv_gate"):
+                gdp_layers.update(f"{parent}{dot}{shard}" for shard in shards)
 
     pending: dict[str, dict[str, torch.Tensor]] = {}
     for raw_name, tensor in weights:
@@ -750,7 +755,7 @@ def prepare_ml5_weights(
         layer, _, leaf = mapped_name.rpartition(".")
         if layer not in mxfp8_layers:
             yield mapped_name, tensor
-        elif _TRUNK_TO_MXFP8 and leaf == "weight":
+        elif (_TRUNK_TO_MXFP8 or layer in gdp_layers) and leaf == "weight":
             qweight, qscale = quantize_weight_to_mxfp8(
                 tensor, _mxfp8_weight_scale(tensor)
             )

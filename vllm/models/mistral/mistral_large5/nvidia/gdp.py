@@ -7,6 +7,7 @@ per token (Gated DeltaProduct, `linear_num_householder > 1`): the linear-attenti
 mixer of ML5 and of native trunks whose ragged_attention has GDP layers.
 KDA is in `mistral_kda_linear_attn`."""
 
+import os
 import functools
 import inspect
 
@@ -87,6 +88,15 @@ logger = init_logger(__name__)
 # Largest decode batch whose decay/beta projection runs on ll_bf16_gemm rather
 # than cuBLAS (split-K wins up to 32 rows for ML5's K >= 2048 shapes).
 LL_BF16_DISPATCH_MAX_TOKENS = 32
+
+
+def _gdp_quant_config(vllm_config):
+    """LAB: None (BF16, as Mistral ships them), or with VLLM_ML5_GDP=mxfp8 the
+    model's own config, which builds these projections as MXFP8 linears."""
+    if os.environ.get("VLLM_ML5_GDP", "") != "mxfp8":
+        return None
+    return vllm_config.quant_config
+
 
 # Optional GPU-only kernels: CPU-only environments may lack cuDNN's frontend or
 # FlashInfer.
@@ -691,7 +701,7 @@ class MistralGDPAttention(GatedDeltaNetAttention):
             hidden_size,
             [self.q_dim, self.k_dim, self.v_dim, self.output_dim],
             bias=False,
-            quant_config=None,
+            quant_config=_gdp_quant_config(vllm_config),
             prefix=f"{prefix}.wqkv_gate",
         )
         # Per-head decay/beta projections stay BF16: a few dozen outputs per rank
@@ -726,7 +736,7 @@ class MistralGDPAttention(GatedDeltaNetAttention):
             bias=False,
             input_is_parallel=True,
             reduce_results=reduce_results,
-            quant_config=None,
+            quant_config=_gdp_quant_config(vllm_config),
             prefix=f"{prefix}.o_proj",
         )
 
