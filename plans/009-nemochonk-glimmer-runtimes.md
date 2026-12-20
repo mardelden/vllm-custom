@@ -16,6 +16,16 @@ precompiled method as R2 ([`plans/008`](008-plan200-native-runtimes.md)).
 - **Glimmer 1.5:** vLLM dflash8 beats SGLang's best at four streams (707 vs 649 aggregate, every
   run). It is not left up, because card 0 can't hold both models (83 + 35 GB) and card 1 runs SGLang's
   dflash8. Swapping it in is the owner's and deploy-team's call.
+- **Update (18:50 PST):** the owner chose vLLM for Glimmer. Deploy moved runtime `vllm-glimmer15` and
+  `muse-glimmer1.5-30b-nvfp4-dflash8-128k` to `vllm-chat` on card 1 (proxmox dc18146f). The recheck there
+  reproduced card 0: tool ✓, image ✓, 120K ✓ in 15.2 s, 245 tok/s on one stream (221–257), and 698
+  aggregate at four (649–768), at 35.2 GB.
+- **Reasoning-effort gate builds**, verified file by file like the first wheels:
+  - NemoChonk: `sha256:31b044fc810e179fdb3bbd68194d89206d3602bfa563800f63492d34122bcaf1`
+    (`…nemochonk.gate`, `build/nemochonk` @72fd1ea6eb), `VLLM_REASONING_EFFORT_ACCEPTED=low,high,max`.
+  - Glimmer: `sha256:f1f8ad39ed46142b0b58934d22c78ee50b178cb9a28cecf8d532d4ad38335342`
+    (`…g9a768a060.gate`, @d4699ca2b0), `low,medium,high,xhigh`.
+  - Live 400/200 checks on every surface: `009-data/gate_check.py`.
 - **Profiles:** keep NemoChonk mtp2 and retire nomtp and mtp3. Glimmer: dflash8; drop kvnvfp4swa.
   Neither build has the reasoning-effort gate yet, so add it before a profile becomes standing.
 - **Incident:** the first Glimmer start JIT-compiled FlashInfer with unbounded ninja and starved pve-ai.

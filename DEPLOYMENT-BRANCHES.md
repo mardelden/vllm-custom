@@ -217,6 +217,18 @@ behaves exactly as it does today.
   operator default outside the vocabulary **fails at startup**, not per
   request. Rejections are 400 `BadRequestError` with
   `param=reasoning_effort`, naming the declared values.
+- **Port for the renderer layout (2026-12-19).** Upstream has since moved effort handling
+  into `BaseRenderer.resolve_chat_params` (and added `--reasoning-effort-map`, an operator
+  rewrite), so `7b224028c3` conflicts on newer bases. The port is `8905abcce6` on
+  `build/nemochonk` (cherry-picked as `dc7ae6c2db` on `build/glimmer-75696`):
+  - It validates the client's level *before* any map, and again on the merged template
+    kwargs.
+  - It fails at startup in `ChatTemplateConfig` on a bad default.
+  - The test moved to `tests/renderers/`.
+  - Use the port for any base that has `ChatParams.reasoning_effort`.
+  - Known gap, upstream: the Anthropic adapter maps `thinking.type=disabled` to a probed
+    effort, which is `low` when `none` isn't declared. That is a silent fold the gate
+    doesn't see.
 - **Default-safe:** env unset or empty = stock passthrough; the branch is a
   no-op until a deployment declares its vocabulary.
 - **Deployment status (2026-09-01):** fleet declarations are live (proxmox
