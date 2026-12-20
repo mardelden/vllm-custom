@@ -14,6 +14,9 @@
 # torch 2.14.0 / CUDA 13 stack); the base's own pins won over 2 of them (pynvvideocodec, humming-kernels).
 # NCCL overridden to 2.31.2 as in vllm-899943, so install with --no-deps --require-hashes.
 # Indexes: PyPI (+ https://flashinfer.ai/whl/cu130). Run deploy-team's full import sweep after building.
+# flashinfer-jit-cache(-sm120f) 0.7.7+cu130 (cu130 index) carry FlashInfer's AOT sm_120 kernels, as R2's
+# image did for 0.7.6.post1; without them FlashInfer JIT-compiles on first use (fp4_gemm_cutlass_sm120
+# etc.), and an unbounded ninja starved pve-ai on 2026-12-19. Keep MAX_JOBS set as a backstop.
 agent-detector==2.0.0 \
     --hash=sha256:19c8ae185dbdca23c24abdcd8ac2cf58b8e84dc284c6f6db536656601f9ffc3f \
     --hash=sha256:22c6a1c9c23894a12f55aea625f060b8d3330fba774de72d02d5442bb580417f
@@ -1084,6 +1087,10 @@ fastsafetensors==0.5.0 \
 filelock==4.3.3 \
     --hash=sha256:91d2427a74e2a5e78a1c94fc348dc8803b5f3f64dc5d6e6bab10bad29278650f \
     --hash=sha256:a03c1dac54ffe24bd0e8478b37aa19d8f89186a9ccc90e2acac88ad809deb3b3
+flashinfer-jit-cache==0.7.7+cu130 \
+    --hash=sha256:7dc8f5fef8f61542f12314684107b61909dcf271e749879133d1ccd135736e9c
+flashinfer-jit-cache-sm120f==0.7.7+cu130 \
+    --hash=sha256:fc3b7c02fa94c8dfe63b84e491298aa2d5b1ca72aaafe40440984ce7a640ef21
 flashinfer-python==0.7.7 \
     --hash=sha256:9ff70a41185f5840157d26898638d60fd4173b960b47c43f3e6f6c4ebfc10531 \
     --hash=sha256:f3165eb22eb688b10fce0e2c5755c8b263ad31dc1e7bba2b8475d89fe34cbf02
