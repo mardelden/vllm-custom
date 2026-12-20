@@ -147,7 +147,9 @@ def is_fused_allreduce_wide_residual_enabled(
         return False
     if not torch.cuda.is_available():
         return False
-    if torch.cuda.get_device_capability()[0] < 10:
+    # LAB: this path maps peer GPUs' memory over NVLink. SM12x parts (RTX PRO 6000,
+    # DGX Spark) have none, and separate machines cannot share the handles at all.
+    if torch.cuda.get_device_capability()[0] != 10:
         return False
     return _cutedsl_deps_available()
 
