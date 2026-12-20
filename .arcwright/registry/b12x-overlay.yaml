@@ -3,18 +3,20 @@ path: .
 language: python
 build:
   profile: cuda-amd64
-  # B12X CuTe-DSL kernels for NemoChonk on sm_120, as the community recipe overlays them:
-  # local-inference-lab/flashinfer @cb71676c + its PRs 591/592/593 (closed, later re-landed on
-  # the fork's main as #598/#599/#600), each applied as the diff from its base to its fixed
-  # head commit, fetched from GitHub by sha. Output mirrors the recipe's copy into
+  # B12X CuTe-DSL kernels for NemoChonk on sm_120: local-inference-lab/flashinfer PRs
+  # 591/592/593 (closed, later re-landed on the fork's main as #598/#599/#600), each one
+  # commit on 680fd23a, applied as diffs onto 680fd23a and fetched from GitHub by sha.
+  # 680fd23a is the community recipe's base cb71676c plus one fork fix; the recipe's copy
+  # of PR 591 carries only its _impl.py gate that keeps ungated activations (NemoChonk's
+  # clamped_relu2) off the n64 W4A8 path. Output mirrors the recipe's copy into
   # site-packages: flashinfer/experimental/b12x (minus _compat), b12x (from _compat/b12x)
   # and _flashinfer_*.py. Python only; nothing compiled.
   command: >-
     set -eu;
-    BASE=cb71676c433358f8b91d6ca1a12a052e9c7a73c1; PRBASE=680fd23a3097cd8e1fd659db1a9df07a0a246cf3;
+    BASE=680fd23a3097cd8e1fd659db1a9df07a0a246cf3; PRBASE="$BASE";
     rm -rf "$TMPDIR/fi" out; mkdir -p "$TMPDIR/fi" out/overlay/flashinfer/experimental; cd "$TMPDIR/fi";
     git init -q; git remote add origin https://github.com/local-inference-lab/flashinfer.git;
-    git fetch -q --depth=1 origin "$BASE" "$PRBASE" d70234651bf2a3f6f92c81bcc0b5e3836acd2642 a83d1788dd7c746afdedf50b61a810da90f3630a 4de3bb02b942ed4abe1e0fae82aef2e7964b617f;
+    git fetch -q --depth=1 origin "$BASE" d70234651bf2a3f6f92c81bcc0b5e3836acd2642 a83d1788dd7c746afdedf50b61a810da90f3630a 4de3bb02b942ed4abe1e0fae82aef2e7964b617f;
     git checkout -q --detach "$BASE"; test "$(git rev-parse HEAD)" = "$BASE";
     for H in d70234651bf2a3f6f92c81bcc0b5e3836acd2642 a83d1788dd7c746afdedf50b61a810da90f3630a 4de3bb02b942ed4abe1e0fae82aef2e7964b617f; do git diff "$PRBASE" "$H" -- flashinfer/experimental/b12x tests/experimental/b12x _flashinfer_device_constants.py _flashinfer_filelock.py | git apply --whitespace=nowarn; echo "applied $H"; done;
     cp -r flashinfer/experimental/b12x "$OLDPWD/out/overlay/flashinfer/experimental/b12x";
