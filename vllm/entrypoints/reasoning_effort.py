@@ -55,25 +55,70 @@ def _accepted_efforts() -> tuple[str, ...] | None:
     return tuple(levels)
 
 
+_THINKING_SWITCHES = ("enable_thinking", "thinking")
+
+
+def _reject_disabling_thinking(
+    accepted: tuple[str, ...], parameter: str, value: Any
+) -> None:
+    raise VLLMValidationError(
+        "thinking can't be disabled on this deployment: the model always "
+        "reasons, so a request to turn it off would be silently ignored. "
+        f"Accepted efforts: {', '.join(accepted)}.",
+        parameter=parameter,
+        value=value,
+    )
+
+
+def thinking_can_be_disabled(parameter: str, value: Any) -> bool | None:
+    """Whether a request to turn thinking off can be honored.
+
+    Returns None when the deployment declares no vocabulary (stock
+    behavior), True when it declares ``none``.
+
+    Raises:
+        VLLMValidationError: when a vocabulary is declared without ``none``.
+
+    """
+    accepted = _accepted_efforts()
+    if accepted is None:
+        return None
+    if "none" not in accepted:
+        _reject_disabling_thinking(accepted, parameter, value)
+    return True
+
+
 def validate_reasoning_effort(chat_template_kwargs: dict[str, Any] | None) -> None:
     """Reject an effort level outside the operator-declared vocabulary.
 
+    A request that turns thinking off (``reasoning_effort="none"``, or
+    ``enable_thinking``/``thinking`` set to false) is rejected with its own
+    message when the vocabulary does not include ``none``.
+
     Raises:
         VLLMValidationError: if ``chat_template_kwargs["reasoning_effort"]``
-            is set and not in the accepted set. No-op when the deployment
-            declares no vocabulary.
+            is set and not in the accepted set, or thinking is switched off
+            without ``none`` declared. No-op when the deployment declares no
+            vocabulary.
 
     """
     accepted = _accepted_efforts()
     if accepted is None or not chat_template_kwargs:
         return
     effort = chat_template_kwargs.get("reasoning_effort")
-    if effort is None or effort in accepted:
-        return
-    raise VLLMValidationError(
-        f"reasoning_effort={effort!r} is not a level this deployment "
-        f"distinguishes; the model's chat template would silently fold or "
-        f"ignore it. Accepted values: {', '.join(accepted)}.",
-        parameter="reasoning_effort",
-        value=effort,
-    )
+    if effort is not None and effort not in accepted:
+        if effort == "none":
+            _reject_disabling_thinking(accepted, "reasoning_effort", effort)
+        raise VLLMValidationError(
+            f"reasoning_effort={effort!r} is not a level this deployment "
+            f"distinguishes; the model's chat template would silently fold or "
+            f"ignore it. Accepted values: {', '.join(accepted)}.",
+            parameter="reasoning_effort",
+            value=effort,
+        )
+    if "none" not in accepted:
+        for switch in _THINKING_SWITCHES:
+            if chat_template_kwargs.get(switch) is False:
+                _reject_disabling_thinking(
+                    accepted, f"chat_template_kwargs.{switch}", False
+                )

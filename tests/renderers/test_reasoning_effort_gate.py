@@ -14,6 +14,7 @@ import pytest
 from vllm.entrypoints.reasoning_effort import (
     VLLM_REASONING_EFFORT_ACCEPTED,
     _accepted_efforts,
+    thinking_can_be_disabled,
     validate_reasoning_effort,
 )
 from vllm.exceptions import VLLMValidationError
@@ -76,3 +77,41 @@ def test_vocabulary_parsing_tolerates_whitespace(monkeypatch):
 def test_empty_setting_means_passthrough(monkeypatch):
     _declare(monkeypatch, "  ")
     validate_reasoning_effort({"reasoning_effort": "banana"})
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"reasoning_effort": "none"},
+        {"enable_thinking": False},
+        {"thinking": False},
+    ],
+)
+def test_disabling_thinking_without_none_is_explained(monkeypatch, kwargs):
+    # Every way of asking for no reasoning gets the same explicit refusal
+    # when the model cannot stop thinking.
+    _declare(monkeypatch, "low,high,max")
+    with pytest.raises(VLLMValidationError, match="thinking can't be disabled"):
+        validate_reasoning_effort(kwargs)
+
+
+def test_disabling_thinking_with_none_declared_passes(monkeypatch):
+    _declare(monkeypatch, "none,low,high")
+    validate_reasoning_effort({"reasoning_effort": "none", "enable_thinking": False})
+    validate_reasoning_effort({"thinking": False})
+
+
+def test_enabling_thinking_is_never_rejected(monkeypatch):
+    _declare(monkeypatch, "low,high")
+    validate_reasoning_effort({"reasoning_effort": "low", "enable_thinking": True})
+
+
+def test_thinking_can_be_disabled(monkeypatch):
+    # No vocabulary: None, so the caller keeps its stock behavior.
+    assert thinking_can_be_disabled("thinking.type", "disabled") is None
+    _declare(monkeypatch, "none,low")
+    assert thinking_can_be_disabled("thinking.type", "disabled") is True
+    _declare(monkeypatch, "low,high")
+    with pytest.raises(VLLMValidationError, match="Accepted efforts: low, high") as e:
+        thinking_can_be_disabled("thinking.type", "disabled")
+    assert e.value.parameter == "thinking.type"
