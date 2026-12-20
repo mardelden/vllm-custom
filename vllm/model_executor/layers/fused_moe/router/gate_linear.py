@@ -91,9 +91,19 @@ class GateLinear(ReplicatedLinear):
             and not batch_invariant
         )
 
+        # LAB: of the specialized kernels only ll_bf16_gemm is built at run time, so
+        # it also covers SM12x. Larger batches take the cuBLAS bf16 -> fp32 tier.
+        ll_bf16_on_sm12x = (
+            current_platform.is_cuda()
+            and current_platform.is_device_capability_family(120)
+            and not bias
+            and not batch_invariant
+            and input_size % 8 == 0
+        )
+
         # If fp32 compute is required and no specialized kernel is available,
         # store weights in fp32 so the fallback linear path computes in fp32.
-        if force_fp32_compute and not can_use_specialized_kernels:
+        if force_fp32_compute and not (can_use_specialized_kernels or ll_bf16_on_sm12x):
             params_dtype = torch.float32
 
         super().__init__(
@@ -212,6 +222,17 @@ class GateLinear(ReplicatedLinear):
             self.allow_ll_fp32w_gemm = (
                 is_ll_fp32w_gemm_available()
                 and self.weight.dtype == torch.float32
+                and self.out_dtype == torch.float32
+            )
+
+        if ll_bf16_on_sm12x and self.is_unquantized:
+            from vllm.model_executor.kernels.linear.cute_dsl.ll_bf16 import (
+                is_available as is_ll_bf16_gemm_available,
+            )
+
+            self.allow_ll_bf16_gemm = (
+                is_ll_bf16_gemm_available()
+                and self.weight.dtype == torch.bfloat16
                 and self.out_dtype == torch.float32
             )
 
