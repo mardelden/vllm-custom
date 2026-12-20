@@ -25,7 +25,12 @@ precompiled method as R2 ([`plans/008`](008-plan200-native-runtimes.md)).
     (`…nemochonk.gate`, `build/nemochonk` @72fd1ea6eb), `VLLM_REASONING_EFFORT_ACCEPTED=low,high,max`.
   - Glimmer: `sha256:f1f8ad39ed46142b0b58934d22c78ee50b178cb9a28cecf8d532d4ad38335342`
     (`…g9a768a060.gate`, @d4699ca2b0), `low,medium,high,xhigh`.
-  - Live 400/200 checks on every surface: `009-data/gate_check.py`.
+  - Live 400/200 checks on every surface: `009-data/gate_check.py`. **Passed on both gated runtimes
+    (19:10 PST).** Glimmer: `high` → 200 and `max` → 400 naming the vocabulary on chat `reasoning_effort`,
+    raw `chat_template_kwargs`, Responses `reasoning.effort` and Anthropic `output_config.effort`.
+    NemoChonk: `medium` → 400 on all four; `high` → 200 on chat, Responses and Anthropic. Raw
+    `chat_template_kwargs` on NemoChonk is refused by the Mistral tokenizer for any content (stock
+    `validate_request_params`), so effort goes through the other three surfaces.
 - **Profiles:** keep NemoChonk mtp2 and retire nomtp and mtp3. Glimmer: dflash8; drop kvnvfp4swa.
   Neither build has the reasoning-effort gate yet, so add it before a profile becomes standing.
 - **Incident:** the first Glimmer start JIT-compiled FlashInfer with unbounded ninja and starved pve-ai.
