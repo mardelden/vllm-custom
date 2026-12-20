@@ -1,9 +1,15 @@
-# Runtime for NemoChonk Nano on sm_120 (owner request via deploy-team, 2026-12-19).
+# Runtime pins for NemoChonk Nano and Muse Glimmer 1.5 on sm_120 (owner request via deploy-team,
+# 2026-12-19). Both bases (ca8a384c5, 0baddc705) have identical requirements/ and resolve to
+# this same hashed set; only the vllm wheel (and NemoChonk's B12X overlay) differ.
 # vllm wheel: Arcwright bundle sha256:0d8793fe1a2de05659abf31f8303638255dd661e8736cba80164178a9d9a2129
 #   -> vllm-0.36.0rc1.dev386+gca8a384c5.nemochonk.precompiled-cp311-abi3-linux_x86_64.whl
 #      (sha256 8c6ad29a6aa4bbcf64e54dfe2513e075cb0f2d772220b9c0c4901ab689be53ca; branch build/nemochonk)
-# plus the B12X overlay bundle (pending) copied over site-packages.
-# Resolved with uv pip compile (Python 3.14, x86_64-manylinux_2_28) from upstream ca8a384c5's
+# plus the B12X overlay bundle sha256:8797a5d4c0b76dc3fd5a6c962df56668ded188ce2269d15d3de01cc8b39bd92f
+#   (flashinfer fork 680fd23a + PRs 591/592/593) copied over site-packages.
+# Glimmer: Arcwright bundle sha256:1d885ba2f6d4dd40665ce4184ae38ffb7934c431dc82f462d641cf957b73af24
+#   -> vllm-0.36.0rc1.dev262+g9a768a060.precompiled-cp311-abi3-linux_x86_64.whl
+#      (sha256 79f5966a2020f439a942922b41c9e8f5d151ed65fef062a359ebc8752a16cc80; branch build/glimmer-75696)
+# Resolved with uv pip compile (Python 3.14, x86_64-manylinux_2_28) from each base's
 # requirements/{common,cuda}.txt, constrained to runtime vllm-899943's pins (fleet-proven stock
 # torch 2.14.0 / CUDA 13 stack); the base's own pins won over 2 of them (pynvvideocodec, humming-kernels).
 # NCCL overridden to 2.31.2 as in vllm-899943, so install with --no-deps --require-hashes.
