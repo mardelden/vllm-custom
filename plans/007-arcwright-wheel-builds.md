@@ -96,6 +96,17 @@ commit `2e8f5c8a17` under a fresh key — a real run (as `seat`, fresh temp dir 
 download) that produced the same digest `sha256:b994d3b4…`. That makes **three independent
 builds, two clients and two cache layouts, one artifact**.
 
+## Verification and pin tools
+
+The helpers used for every wheel and pin set in plans 007–009 live in [`007-data/`](007-data/):
+
+- `verify_wheel.py <built.whl> <base.whl> <repo> <code_commit>`: Python files must equal the commit's git
+  tree (as blob ids); every other file must equal the base wheel byte for byte; it also compares
+  Requires-Dist.
+- `fill_hashes.py <lock> <out> [skip…]`: completes `--generate-hashes` output with PyPI's hashes.
+- `cmp_wheels.py`: compares two wheels' RECORDs.
+- `git_tree_hash.py`: git tree hash of a directory, for checking a source bundle against a commit.
+
 ## How to build another line
 
 Cherry-pick `2e8f5c8a17` onto the new code commit and edit three values together in
